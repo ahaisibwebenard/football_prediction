@@ -326,11 +326,17 @@ def settings(actor=Depends(admin), db=Depends(get_db, scope="function")):
     name = db.get(Setting, "site_name")
     maintenance = db.get(Setting, "maintenance")
     key = db.get(Setting, "api_key")
+    competitions = db.get(Setting, "football_competitions")
     return {
         "site_name": name.value if name else "PredictPro",
         "maintenance": bool(maintenance and maintenance.value == "true"),
         "api_key_configured": bool(
             key.value if key else os.getenv("FOOTBALL_API_KEY", "")
+        ),
+        "competition_codes": (
+            competitions.value
+            if competitions
+            else os.getenv("FOOTBALL_COMPETITIONS", "ALL")
         ),
     }
 
@@ -345,6 +351,8 @@ def edit_settings(
     values = {"site_name": body.site_name, "maintenance": str(body.maintenance).lower()}
     if body.api_key is not None:
         values["api_key"] = body.api_key.strip()
+    if body.competition_codes is not None:
+        values["football_competitions"] = body.competition_codes
     for key, value in values.items():
         setting = db.get(Setting, key)
         if setting:

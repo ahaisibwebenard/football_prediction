@@ -31,7 +31,7 @@ services:
       - key: FOOTBALL_API_KEY
         value: ""
       - key: FOOTBALL_COMPETITIONS
-        value: PL,PD
+        value: ALL
       - key: SMTP_HOST
         value: ""
       - key: SMTP_PORT

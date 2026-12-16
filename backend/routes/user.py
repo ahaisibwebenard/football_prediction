@@ -143,12 +143,27 @@ def top_predictions(
                     **match_json(db, fixture, user.id),
                     "best_market": market,
                     "best_market_probability": probability,
+                    "best_market_fair_odds": round(1 / probability, 2),
                     "markets": {
                         "result": data["probabilities"],
                         "goals": goal_markets,
                         "both_teams_to_score": {
                             "yes": data["btts"],
                             "no": 1 - data["btts"],
+                        },
+                        "fair_odds": {
+                            "result": {
+                                key: round(1 / market_probability, 2)
+                                for key, market_probability in data["probabilities"].items()
+                            },
+                            "goals": {
+                                key: round(1 / market_probability, 2)
+                                for key, market_probability in goal_markets.items()
+                            },
+                            "both_teams_to_score": {
+                                "yes": round(1 / data["btts"], 2),
+                                "no": round(1 / (1 - data["btts"]), 2),
+                            },
                         },
                         "most_likely_score_probability": data.get(
                             "scoreline_probability"

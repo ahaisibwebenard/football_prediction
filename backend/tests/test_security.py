@@ -41,6 +41,41 @@ def test_auth_role_and_csrf(client):
     assert client.get("/api/auth/me").status_code == 401
 
 
+def test_registered_account_can_sign_in_again_with_username_or_email(client):
+    response = client.post(
+        "/api/auth/signup",
+        json={
+            "name": "Easy User",
+            "email": "Easy.User@example.com",
+            "username": "  EasyUser42  ",
+            "password": "Test-password-2026!",
+        },
+    )
+    assert response.status_code == 201, response.text
+    user = response.json()["user"]
+    assert user["username"] == "easyuser42"
+
+    for login_name in ("EASYUSER42", "EASY.USER@EXAMPLE.COM"):
+        response = client.post(
+            "/api/auth/login",
+            json={"login": login_name, "password": "Test-password-2026!"},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["user"]["id"] == user["id"]
+        assert client.get("/api/auth/me").status_code == 200
+
+    invalid = client.post(
+        "/api/auth/signup",
+        json={
+            "name": "Underscore User",
+            "email": "underscore@example.com",
+            "username": "user_name",
+            "password": "Test-password-2026!",
+        },
+    )
+    assert invalid.status_code == 422
+
+
 def test_input_and_sql_injection(client):
     h, u = signup(client)
     assert client.get("/api/matches?search=%27%20OR%201%3D1%20--").status_code == 200

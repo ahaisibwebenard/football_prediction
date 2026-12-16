@@ -19,7 +19,7 @@ Errors use `{"detail":"message"}` or a validation array of `loc`/`msg`. Status c
 | PUT | `/auth/profile` | `{name,email,username}` |
 | POST | `/auth/password` | `{current_password,password}`; rotates sessions |
 
-Names are 2–80 plain-text characters. Usernames use 3–30 letters, digits or underscores and are normalized to lowercase. Emails are validated and normalized to lowercase. Normal passwords need at least 10 characters and at most 72 UTF-8 bytes. Only the configured initial seed password may be shorter; it is blocked from normal application access until changed.
+Names are 2–80 plain-text characters. Usernames use 3–30 letters or digits and are trimmed and normalized to lowercase. Emails are validated and normalized to lowercase. Normal passwords need at least 10 characters and at most 72 UTF-8 bytes. Only the configured initial seed password may be shorter; it is blocked from normal application access until changed.
 
 ## Signed-in users
 
@@ -28,7 +28,7 @@ Names are 2–80 plain-text characters. Usernames use 3–30 letters, digits or 
 | GET | `/catalog` | Country-sorted leagues (with country), teams and account's favorite flags |
 | GET | `/matches` | Filters: `league`, `date` (UTC YYYY-MM-DD), `team`, `search`, `status` (SCHEDULED/FINISHED/ALL), `limit` (1–100), `offset`; returns `{items,total}` |
 | GET | `/matches/{id}` | Match, stored prediction and prior head-to-head |
-| GET | `/predictions/top` | Top 10 upcoming provider-sourced fixtures, ranked by each fixture's strongest estimated result/goals market |
+| GET | `/predictions/top` | Top 10 upcoming provider-sourced fixtures, ranked by each fixture's strongest estimated result/goals market; includes model fair decimal odds (`1 / probability`) per market and selected market |
 | POST | `/matches/{id}/follow` | Toggle following; new follows close at kickoff |
 | POST | `/favorites/{team_id}` | Toggle favorite |
 | GET | `/history` | Stored predictions; 50 per page, `offset` |
@@ -56,8 +56,8 @@ Match timestamps returned by the API are UTC without an offset suffix; the suppl
 | GET | `/admin/audit` | Latest 100 audit records; `offset` |
 | POST | `/admin/sync` | Import configured competitions; reports unavailable data without synthetic fallback |
 | POST | `/admin/retrain` | Walk-forward Elo multiplier calibration |
-| GET | `/admin/settings` | Site name, maintenance, API-key configured flag |
-| PUT | `/admin/settings` | `{site_name,maintenance,api_key?}`; omit key to retain, empty string to disable |
+| GET | `/admin/settings` | Site name, maintenance, API-key configured flag and competition scope |
+| PUT | `/admin/settings` | `{site_name,maintenance,api_key?,competition_codes?}`; use `ALL` or comma-separated provider codes; omit key to retain, empty string to disable |
 | POST / PUT | `/admin/leagues` / `/admin/leagues/{id}` | `{name,code,country?}` |
 | DELETE | `/admin/leagues/{id}` | Delete if unreferenced |
 | POST / PUT | `/admin/teams` / `/admin/teams/{id}` | `{name,league_id}` |

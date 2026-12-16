@@ -37,6 +37,21 @@ h1{font-size:2.25rem}
 .hot-disclaimer{margin:18px 0;color:var(--muted);font-size:.78rem}
 @media(max-width:760px){.hot-row{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:16px 4px}.hot-pick{grid-column:2;border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.hot-intro{padding:16px;align-items:flex-start}.hot-count{font-size:.72rem}.hot-count strong{font-size:1.8rem}}
 @media(max-width:430px){.hot-intro{display:block}.hot-count{margin-top:10px}.hot-teams{font-size:1rem}.hot-rank{font-size:1.6rem}}
+.hot-stake-panel{display:grid;grid-template-columns:minmax(180px,260px) minmax(160px,220px) 1fr;align-items:end;gap:16px;padding:16px 20px;margin:0 0 20px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.prediction-result{padding:4px 8px;border-radius:5px;font-size:.65rem;white-space:nowrap}
+.prediction-result.hit{color:var(--green);background:var(--green-dark)}
+.prediction-result.miss{color:var(--red);background:#ff929e18}
+.prediction-result.pending{color:var(--muted);background:var(--panel2)}
+.hot-stake-panel label{margin:0;font-size:.8rem}
+.hot-stake-panel input{margin-top:7px;min-height:42px}
+.hot-stake-panel p{margin:0;color:var(--muted);font-size:.77rem;line-height:1.55}
+.hot-markets{display:grid;gap:7px;margin-top:12px}
+.hot-line{display:grid;grid-template-columns:minmax(115px,1fr) repeat(3,minmax(100px,auto));gap:8px;align-items:center}
+.hot-line b{font-size:.7rem;font-weight:550;color:var(--text);white-space:nowrap}
+.hot-payout{font-size:.72rem;color:var(--muted)}
+.hot-payout strong{display:block;margin-top:3px;color:var(--text);font-size:.9rem}
+@media(max-width:900px){.hot-stake-panel{grid-template-columns:1fr 1fr}.hot-stake-panel p{grid-column:1/-1}}
+@media(max-width:650px){.hot-stake-panel{grid-template-columns:1fr;gap:10px}.hot-stake-panel p{grid-column:auto}.hot-line{grid-template-columns:minmax(75px,1fr) repeat(3,minmax(0,1fr));gap:4px}.hot-line b{white-space:normal;overflow-wrap:anywhere}}
 .auth-layout{grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr);background:var(--bg)}
 .auth-story{justify-content:space-between;gap:44px;background-color:#123629;background-image:repeating-linear-gradient(135deg,transparent 0 46px,#ffffff08 47px 48px);color:#f5fbf7}
 .auth-story .brand{align-self:flex-start}

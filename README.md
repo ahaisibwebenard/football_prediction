@@ -47,8 +47,8 @@ Initialization creates the first administrator and site settings; it does not cr
 
 1. Obtain your own football-data.org API token and confirm which competitions your plan permits.
 2. Set `FOOTBALL_API_KEY` in `.env`, or sign in as admin and save it under **Admin → Site settings**. The form never returns an existing key. A saved empty key disables live sync even if an environment key exists; a blank form field retains the current saved key.
-3. `FOOTBALL_COMPETITIONS=PL,PD` selects competition codes. Adjust them to your subscription. The server fetches on startup and every 15 minutes by default (`FOOTBALL_SYNC_INTERVAL_SECONDS`).
-4. The connector uses `/v4/competitions/{code}/matches` with an `X-Auth-Token` header, imports scheduled fixtures and finished results, deduplicates external IDs, and creates forecasts for upcoming matches. In-play, suspended, and unknown statuses are not mislabeled as scheduled or finished.
+3. `FOOTBALL_COMPETITIONS=ALL` discovers every competition available to your football-data.org key (including Champions League `CL` and Europa League `EL` if your plan includes them). Set an explicit comma-separated list such as `PL,CL,EL` to restrict the sync. The server fetches on startup and every 15 minutes by default (`FOOTBALL_SYNC_INTERVAL_SECONDS`); the same scope can be changed in Admin → Site settings.
+4. The connector uses `/v4/competitions` to discover accessible codes, then `/v4/competitions/{code}/matches` to import scheduled fixtures and finished results, deduplicate external IDs, and create forecasts for upcoming matches. Provider plan limits determine the available leagues; the app does not scrape the LiveScore website or invent unsupported competitions. In-play, suspended, and unknown statuses are not mislabeled as scheduled or finished.
 5. Without a valid key or if the provider is unavailable, the dashboard shows no live fixtures and the sync report explains the issue. It never substitutes synthetic fixtures. Provider coverage, rate limits, and historical results depend on your API plan.
 
 To sync once from a terminal:
@@ -68,6 +68,8 @@ Linux/macOS equivalents use `.venv/bin/python`. Run one web worker with SQLite. 
 ## Model and interpretation
 
 The independent Poisson goal model calculates a score grid for 0–24 goals per team, normalizes its numerical mass, and derives Home/Draw/Away, Over/Under 1.5, 2.5 and 3.5, Both Teams To Score, expected goals, and the most likely exact score probabilities. The **Hottest 10** page ranks upcoming provider-sourced fixtures by their strongest estimated result or goals market; it is a probability ranking, not a guarantee or betting-value claim. Competitions are labeled and sorted by the provider's country/area metadata.
+
+The Hottest 10 page also displays model fair decimal odds (`1 / estimated probability`) and an illustrative stake return calculator. These are not bookmaker prices or a promise of profit, and the page does not force a 10.0 minimum: real quoted prices are not available to the model, and a 10.0+ price implies an estimated probability of 10% or lower.
 
 Corner forecasts are intentionally not shown: football-data.org's configured competition-match feed does not provide the historical match corner counts needed to estimate them responsibly. No corner data is invented. Other player or match-stat markets are likewise omitted unless a data provider supplies suitable historical inputs.
 

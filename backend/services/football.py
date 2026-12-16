@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from datetime import datetime
 from sqlalchemy import select
 import httpx
@@ -27,14 +28,28 @@ def notify_result(db, m):
             )
 
 
-def fetch_competition(code, key):
+def _provider_get_json(url, key):
     with httpx.Client(timeout=20) as client:
-        response = client.get(
-            f"https://api.football-data.org/v4/competitions/{code}/matches",
-            headers={"X-Auth-Token": key},
-        )
+        response = client.get(url, headers={"X-Auth-Token": key})
+        if response.status_code == 429:
+            try:
+                delay = float(response.headers.get("Retry-After", "60"))
+            except ValueError:
+                delay = 60
+            time.sleep(max(1, delay))
+            response = client.get(url, headers={"X-Auth-Token": key})
         response.raise_for_status()
         return response.json()
+
+
+def fetch_competition(code, key):
+    return _provider_get_json(
+        f"https://api.football-data.org/v4/competitions/{code}/matches", key
+    )
+
+
+def fetch_competitions(key):
+    return _provider_get_json("https://api.football-data.org/v4/competitions", key)
 
 
 def refresh(db):
@@ -46,19 +61,79 @@ def refresh(db):
         return {
             "source": "unavailable",
             "synced": 0,
+            "competitions": [],
             "errors": [],
             "message": "No football-data.org API key is configured. Add one in Admin settings or set FOOTBALL_API_KEY; no demo fixtures are generated.",
         }
     count = 0
     errors = []
-    for code in os.getenv("FOOTBALL_COMPETITIONS", "PL,PD").split(","):
-        code = code.strip()
-        if not code or not code.isalnum():
+    configured = db.get(Setting, "football_competitions")
+    competition_scope = (
+        configured.value
+        if configured
+        else os.getenv("FOOTBALL_COMPETITIONS", "ALL")
+    ).strip()
+    if competition_scope.upper() == "ALL":
+        try:
+            listing = fetch_competitions(key)
+            if not isinstance(listing, dict):
+                raise ValueError("Competition response is not an object.")
+            available = listing.get("competitions")
+            if not isinstance(available, list):
+                raise ValueError("Competition list is missing.")
+            codes = list(
+                dict.fromkeys(
+                    item["code"].strip().upper()
+                    for item in available
+                    if isinstance(item, dict)
+                    and isinstance(item.get("code"), str)
+                    and item["code"].strip().isalnum()
+                )
+            )
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            return {
+                "source": "unavailable",
+                "synced": 0,
+                "competitions": [],
+                "errors": [
+                    f"ALL: {type(exc).__name__}; check API plan, key and connectivity."
+                ],
+                "message": "Competition discovery failed; existing records were retained.",
+            }
+    else:
+        codes = list(
+            dict.fromkeys(
+                code.strip().upper()
+                for code in competition_scope.split(",")
+                if code.strip()
+            )
+        )
+    if not codes:
+        return {
+            "source": "unavailable",
+            "synced": 0,
+            "competitions": [],
+            "errors": ["No competitions are available to the configured API key."],
+            "message": "No provider competitions were available; existing records were retained.",
+        }
+    for code in codes:
+        if not code.isalnum():
+            errors.append(f"{code}: invalid competition code.")
             continue
         try:
             data = fetch_competition(code, key)
+            if not isinstance(data, dict):
+                raise ValueError("Competition response is not an object.")
             competition = data.get("competition", {})
-            country = competition.get("area", {}).get("name")
+            if not isinstance(competition, dict):
+                raise ValueError("Competition metadata is missing.")
+            area = competition.get("area")
+            country = area.get("name") if isinstance(area, dict) else None
+            matches = data.get("matches", [])
+            if not isinstance(matches, list):
+                raise ValueError("Competition matches are not a list.")
+            if any(not isinstance(row, dict) for row in matches):
+                raise ValueError("Competition match is not an object.")
             league = db.scalar(select(League).where(League.code == code))
             if not league:
                 league = League(
@@ -70,10 +145,14 @@ def refresh(db):
                 db.flush()
             elif country:
                 league.country = country
-            for row in sorted(data.get("matches", []), key=lambda r: r["utcDate"]):
-                if not row.get("homeTeam", {}).get("id") or not row.get(
-                    "awayTeam", {}
-                ).get("id"):
+            for row in sorted(matches, key=lambda r: r["utcDate"]):
+                home_team, away_team = row.get("homeTeam"), row.get("awayTeam")
+                if (
+                    not isinstance(home_team, dict)
+                    or not isinstance(away_team, dict)
+                    or not home_team.get("id")
+                    or not away_team.get("id")
+                ):
                     continue
                 teams = []
                 for field in ("homeTeam", "awayTeam"):
@@ -92,7 +171,12 @@ def refresh(db):
                     row["utcDate"].replace("Z", "+00:00")
                 ).replace(tzinfo=None)
                 status = row["status"]
-                score = row.get("score", {}).get("fullTime", {})
+                score_data = row.get("score") or {}
+                if not isinstance(score_data, dict):
+                    raise ValueError("Competition match score is not an object.")
+                score = score_data.get("fullTime") or {}
+                if not isinstance(score, dict):
+                    raise ValueError("Competition full-time score is not an object.")
                 if status in ("SCHEDULED", "TIMED"):
                     status = "SCHEDULED"
                 elif status == "FINISHED":
@@ -135,6 +219,7 @@ def refresh(db):
     return {
         "source": "live" if count or not errors else "unavailable",
         "synced": count,
+        "competitions": codes,
         "errors": errors,
         "message": "Live sync complete."
         if count

@@ -52,6 +52,31 @@ def test_snapshots_no_leakage_and_metrics(client, db):
     metrics = client.get("/api/metrics").json()
     assert "sample backtest" in metrics["groups"]
     assert "live" not in metrics["groups"]
+    archive = []
+    offset = 0
+    while True:
+        page = client.get(f"/api/history?offset={offset}", headers=h).json()["items"]
+        archive.extend(page)
+        if len(page) < 50:
+            break
+        offset += len(page)
+    saved_match = next((item for item in archive if item["id"] == m.id), None)
+    assert saved_match is not None, (m.id, [item["id"] for item in archive])
+    assert saved_match["correct"] is p.correct
+    group = metrics["groups"]["sample backtest"]
+    evaluated = db.execute(
+        select(Prediction, Match)
+        .join(Match, Match.id == Prediction.match_id)
+        .where(
+            Prediction.correct.is_not(None),
+            Prediction.eligible.is_(False),
+            Match.source == "sample",
+        )
+    ).all()
+    expected_correct = sum(int(prediction.correct) for prediction, _ in evaluated)
+    assert group["total"] == len(evaluated)
+    assert group["correct"] == expected_correct
+    assert group["accuracy"] == group["correct"] / group["total"]
 
 
 def test_history_cannot_read_future_results(client, db):
@@ -148,11 +173,27 @@ def test_catalog_crud_and_settings(client):
     assert (
         client.put(
             "/api/admin/settings",
-            json={"site_name": "PredictPro Uganda", "maintenance": True},
+            json={
+                "site_name": "PredictPro Uganda",
+                "maintenance": True,
+                "competition_codes": "pl,cl,el",
+            },
             headers=h,
         ).status_code
         == 200
     )
+    settings = client.get("/api/admin/settings", headers=h).json()
+    assert settings["competition_codes"] == "PL,CL,EL"
+    invalid_scope = client.put(
+        "/api/admin/settings",
+        json={
+            "site_name": "PredictPro Uganda",
+            "maintenance": True,
+            "competition_codes": "ALL,PL",
+        },
+        headers=h,
+    )
+    assert invalid_scope.status_code == 422
     h, u = signup(client, "other")
     assert client.get("/api/matches").status_code == 503
 
@@ -190,7 +231,14 @@ def test_live_ingestion_and_filters(client, monkeypatch):
     assert hot["date"] == future[:10]
     assert hot["items"][0]["best_market_probability"] > 0
     assert hot["items"][0]["best_market"]
+    assert abs(
+        hot["items"][0]["best_market_fair_odds"]
+        - 1 / hot["items"][0]["best_market_probability"]
+    ) < 0.01
     markets = hot["items"][0]["markets"]
+    assert markets["fair_odds"]["result"]["Home"] == round(
+        1 / markets["result"]["Home"], 2
+    )
     assert abs(markets["goals"]["over_2_5"] + markets["goals"]["under_2_5"] - 1) < 1e-9
     assert abs(markets["both_teams_to_score"]["yes"] + markets["both_teams_to_score"]["no"] - 1) < 1e-9
     assert client.get("/api/predictions/top?date=2000-01-01").json()["items"] == []
@@ -198,6 +246,50 @@ def test_live_ingestion_and_filters(client, monkeypatch):
     lid = rows[0]["league_id"]
     assert len(client.get(f"/api/matches?team={tid}&league={lid}").json()["items"]) == 1
     assert client.get("/api/matches?date=" + future[:10]).json()["total"] >= 1
+
+
+def test_all_competitions_discovers_provider_access(client, monkeypatch):
+    from datetime import datetime, timezone
+
+    h = login(client)
+    monkeypatch.setenv("FOOTBALL_API_KEY", "test-api-key")
+    monkeypatch.setenv("FOOTBALL_COMPETITIONS", "ALL")
+    codes = ["PL", "CL", "EL"]
+    monkeypatch.setattr(
+        "backend.services.football.fetch_competitions",
+        lambda key: {"competitions": [{"code": code} for code in codes]},
+    )
+
+    def competition_payload(code, key):
+        index = codes.index(code)
+        return {
+            "competition": {
+                "name": f"{code} League",
+                "area": {"name": "Europe"},
+            },
+            "matches": [
+                {
+                    "id": 910000 + index,
+                    "utcDate": (
+                        datetime.now(timezone.utc) + timedelta(days=5)
+                    ).isoformat(),
+                    "status": "TIMED",
+                    "homeTeam": {"id": 920000 + index * 2, "name": f"{code} Home"},
+                    "awayTeam": {"id": 920001 + index * 2, "name": f"{code} Away"},
+                    "score": {"fullTime": {"home": None, "away": None}},
+                }
+            ],
+        }
+
+    monkeypatch.setattr(
+        "backend.services.football.fetch_competition", competition_payload
+    )
+    report = client.post("/api/admin/sync", json={}, headers=h).json()
+    assert report["source"] == "live"
+    assert report["competitions"] == codes
+    assert report["synced"] == len(codes)
+    imported_codes = {league["code"] for league in client.get("/api/catalog").json()["leagues"]}
+    assert set(codes).issubset(imported_codes)
 
 
 def test_live_failure_does_not_add_sample_data(client, monkeypatch):

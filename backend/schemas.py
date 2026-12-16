@@ -1,13 +1,12 @@
 from datetime import datetime, timezone
 from typing import Literal
-import re
 from pydantic import BaseModel, Field, EmailStr, field_validator, model_validator
 
 
 class Profile(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     email: EmailStr
-    username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,30}$")
+    username: str = Field(pattern=r"^[a-zA-Z0-9]{3,30}$")
 
     @field_validator("name")
     @classmethod
@@ -16,10 +15,10 @@ class Profile(BaseModel):
             raise ValueError("Use plain text for names.")
         return v.strip()
 
-    @field_validator("email", "username")
+    @field_validator("email", "username", mode="before")
     @classmethod
     def lower(cls, v):
-        return str(v).lower()
+        return v.strip().lower() if isinstance(v, str) else v
 
 
 class Signup(Profile):
@@ -106,3 +105,24 @@ class SettingsInput(BaseModel):
     site_name: str = Field(min_length=2, max_length=60, pattern=r"^[^<>]+$")
     maintenance: bool
     api_key: str | None = Field(default=None, max_length=150)
+    competition_codes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("competition_codes")
+    @classmethod
+    def normalize_competition_codes(cls, value):
+        if value is None:
+            return None
+        codes = list(
+            dict.fromkeys(
+                code.strip().upper() for code in value.split(",") if code.strip()
+            )
+        )
+        if not codes:
+            return "ALL"
+        if "ALL" in codes:
+            if len(codes) == 1:
+                return "ALL"
+            raise ValueError("Use ALL by itself or provide comma-separated codes.")
+        if any(not code.isalnum() for code in codes):
+            raise ValueError("Competition codes may contain only letters and numbers.")
+        return ",".join(codes)
