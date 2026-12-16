@@ -7,7 +7,8 @@ os.environ["APP_ENV"] = "development"
 os.environ["APP_URL"] = "http://testserver"
 os.environ["FOOTBALL_SYNC_ENABLED"] = "false"
 os.environ["SEED_ADMIN_USERNAME"] = "admin"
-os.environ["SEED_ADMIN_PASSWORD"] = "[redacted]"
+TEST_ADMIN_PASSWORD = "test-only-admin-bootstrap-password"
+os.environ["SEED_ADMIN_PASSWORD"] = TEST_ADMIN_PASSWORD
 os.environ["SEED_ADMIN_EMAIL"] = "admin@predictpro.local"
 import pytest
 from fastapi.testclient import TestClient
@@ -36,7 +37,7 @@ def db():
         yield session
 
 
-def login(client, name="admin", password="[redacted]"):
+def login(client, name="admin", password=TEST_ADMIN_PASSWORD):
     r = client.post("/api/auth/login", json={"login": name, "password": password})
     assert r.status_code == 200, r.text
     csrf = r.json()["csrf"]

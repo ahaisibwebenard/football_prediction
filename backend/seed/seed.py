@@ -135,6 +135,10 @@ def main():
                 raise RuntimeError(
                     "Set SEED_ADMIN_USERNAME and SEED_ADMIN_PASSWORD in .env."
                 )
+            if len(password) < 10 or len(password.encode("utf-8")) > 72:
+                raise RuntimeError(
+                    "SEED_ADMIN_PASSWORD must be at least 10 characters and at most 72 UTF-8 bytes."
+                )
             db.add(
                 User(
                     name="PredictPro Administrator",

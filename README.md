@@ -11,6 +11,8 @@ Live football fixtures, explainable match and goal probabilities, a daily Hottes
 1. Extract the ZIP. In VS Code, select **File → Open Folder → PredictPro**. Open a PowerShell terminal inside this folder. Install Python 3.12 or newer first if `python --version` does not show a suitable version.
 2. Run the following commands, one line at a time. Calling the virtual environment's Python directly avoids PowerShell activation-policy problems.
 
+   Before running the seed command, set a private `SEED_ADMIN_USERNAME` and a unique `SEED_ADMIN_PASSWORD` in `.env`. No shared initial password is provided; keep `.env` out of source control.
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -21,7 +23,7 @@ python -m venv .venv
 ```
 
 3. Open **http://127.0.0.1:8000**. Use this hostname consistently: development CSRF checks expect the `APP_URL` in `.env`, which defaults to `http://127.0.0.1:8000`.
-4. Sign in with **username `admin` and password `[redacted]`**. The server requires a new password before any protected feature can be used. The new password needs at least 10 characters and at most 72 UTF-8 bytes. The password is bcrypt-hashed in the database; the initial credentials come from `.env`.
+4. Sign in with the administrator credentials you set in `.env`. The server requires a new password before any protected feature can be used. Choose a unique password of at least 10 characters and at most 72 UTF-8 bytes. Passwords are bcrypt-hashed in the database.
 5. Create a normal user through **Create an account** on the sign-in screen, or create one in the administrator's **Manage users** page. Administrator-created users must change their initial password too.
 
 Do not rerun `init_env.py` to rotate an existing key: it deliberately preserves existing configuration. To change environment values, edit `.env` and restart the server. Keep this file out of source control.
@@ -133,7 +135,7 @@ See [VERIFICATION.md](VERIFICATION.md) for test results and smoke checks, and [F
 
 ## Deployment
 
-**Render:** deploy a Python web service with a persistent disk mounted at `/var/data`. Set `DATABASE_URL=sqlite:////var/data/predictpro.db`, the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, seed credentials, SMTP configuration, `FOOTBALL_API_KEY`, and `FOOTBALL_COMPETITIONS` in the host's environment. Without the provider key, the app intentionally displays no fixtures. Install with `pip install -r requirements.txt`. On the disk-attached instance, migrate and seed before starting:
+**Render:** deploy a Python web service with a persistent disk mounted at `/var/data`. Set `DATABASE_URL=sqlite:////var/data/predictpro.db`, the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, a private bootstrap administrator password, SMTP configuration, `FOOTBALL_API_KEY`, and `FOOTBALL_COMPETITIONS` in the host's environment. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, the app intentionally displays no fixtures. Install with `pip install -r requirements.txt`. On the disk-attached instance, migrate and seed before starting:
 
 ```bash
 python -m alembic upgrade head
