@@ -17,7 +17,7 @@ services:
       - key: APP_URL
         value: https://football-prediction.onrender.com
       - key: DATABASE_URL
-        value: sqlite:////var/data/predictpro.db
+        value: sqlite:///./predictpro.db
       - key: JWT_SECRET
         generateValue: true
       - key: SEED_ADMIN_USERNAME
@@ -44,7 +44,3 @@ services:
         value: noreply@predictpro.local
       - key: SMTP_STARTTLS
         value: "true"
-    disk:
-      name: football-prediction-data
-      mountPath: /var/data
-      sizeGB: 1

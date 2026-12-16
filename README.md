@@ -135,7 +135,7 @@ See [VERIFICATION.md](VERIFICATION.md) for test results and smoke checks, and [F
 
 ## Deployment
 
-**Render:** deploy a Python web service with a persistent disk mounted at `/var/data`. This SQLite setup requires paid Render compute: Free web services have an ephemeral filesystem and cannot use persistent disks, so their database is lost on spin-down, restart, or redeploy. Set `DATABASE_URL=sqlite:////var/data/predictpro.db`, the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, a private bootstrap administrator password, SMTP configuration, `FOOTBALL_API_KEY`, and `FOOTBALL_COMPETITIONS` in the host's environment. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, existing fixtures can still be scored, but no new fixtures are imported. Install with `pip install -r requirements.txt`. On the disk-attached instance, migrate and seed before starting:
+**Render:** the committed config follows the selected Free plan and stores SQLite at `./predictpro.db`. This filesystem is ephemeral: data is lost when the service spins down, restarts, or redeploys, so this setup is for preview use, not durable account or prediction history. Free web services cannot attach persistent disks. For durable SQLite, choose paid Render compute, attach a disk at `/var/data`, and set `DATABASE_URL=sqlite:////var/data/predictpro.db`; this adds recurring cost. Set the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, a private bootstrap administrator password, SMTP configuration, `FOOTBALL_API_KEY`, and `FOOTBALL_COMPETITIONS` in the host's environment. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, existing fixtures can still be scored, but no new fixtures are imported. Install with `pip install -r requirements.txt`. Run migrations and seed on the running service before starting:
 
 ```bash
 python -m alembic upgrade head
@@ -143,7 +143,7 @@ python -m backend.seed.seed
 python -m uvicorn backend.main:app --host 0.0.0.0 --port "$PORT" --workers 1
 ```
 
-Run the first two commands only where the mounted database is available, not in an isolated build job. Protect initial access while changing the bootstrap password. The single web process syncs configured competitions every 15 minutes. A separate container cannot assume access to the same SQLite disk. Do not use an ephemeral disk for durable data.
+Run migrations and seeding at service startup after the configured database path is available. Protect initial access while changing the bootstrap password. The single web process syncs configured competitions every 15 minutes. A separate container cannot assume access to the same SQLite disk. Do not use an ephemeral filesystem for durable data.
 
 **Railway:** use a Python service with a persistent volume, the same database path and environment settings, and the same migration/start sequence. Keep a single replica for SQLite. Review the provider's current volume/backup and startup documentation.
 
