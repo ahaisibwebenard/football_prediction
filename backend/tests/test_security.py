@@ -113,14 +113,14 @@ def test_lock_and_rate_limit(client):
     for _ in range(5):
         assert (
             client.post(
-                "/api/auth/login", json={"login": "[redacted]", "password": "wrong"}
+                "/api/auth/login", json={"login": "tester", "password": "wrong"}
             ).status_code
             == 401
         )
     assert (
         client.post(
             "/api/auth/login",
-            json={"login": "[redacted]", "password": "Test-password-2026!"},
+            json={"login": "tester", "password": "Test-password-2026!"},
         ).status_code
         == 403
     )
@@ -137,7 +137,7 @@ def test_recovery_is_one_time_and_revokes_sessions(client, monkeypatch):
     )
     assert (
         client.post(
-            "/api/auth/forgot", json={"email": "[redacted]@example.com"}
+            "/api/auth/forgot", json={"email": "tester@example.com"}
         ).status_code
         == 200
     )
@@ -167,7 +167,7 @@ def test_admin_recovery_suspend_unlock_and_audit(client, db):
     assert (
         client.post(
             "/api/auth/login",
-            json={"login": "[redacted]", "password": "Test-password-2026!"},
+            json={"login": "tester", "password": "Test-password-2026!"},
         ).status_code
         == 403
     )
@@ -187,7 +187,7 @@ def test_admin_recovery_suspend_unlock_and_audit(client, db):
     logs = client.get("/api/admin/audit").json()
     assert any(x["action"] == "TEMPORARY_PASSWORD" and x["ip"] for x in logs)
     assert temp not in str(logs)
-    r = client.post("/api/auth/login", json={"login": "[redacted]", "password": temp})
+    r = client.post("/api/auth/login", json={"login": "tester", "password": temp})
     assert r.json()["user"]["must_change"] is True
     assert client.get("/api/matches").status_code == 403
 
