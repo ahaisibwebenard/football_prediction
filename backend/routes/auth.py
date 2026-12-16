@@ -15,15 +15,16 @@ from backend.utils.security import (
     rate,
     digest,
     revoke_all,
+    same_origin,
 )
 from backend.services.recovery import create_reset, send_reset
-from backend.config import COOKIE, URL
+from backend.config import COOKIE
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
 def public_guard(request, db, action, limit):
-    if request.headers.get("origin") not in (None, URL):
+    if not same_origin(request):
         raise HTTPException(403, "Origin rejected.")
     if request.headers.get("content-type", "").split(";")[0] != "application/json":
         raise HTTPException(415, "JSON required.")

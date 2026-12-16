@@ -92,6 +92,20 @@ def test_registered_account_can_sign_in_again_with_username_or_email(client):
     assert invalid.status_code == 422
 
 
+def test_login_accepts_request_origin_when_render_canonical_url_is_different(
+    client, monkeypatch
+):
+    monkeypatch.setattr("backend.config.URL", "https://old-service.onrender.com")
+
+    response = client.post(
+        "/api/auth/login",
+        json={"login": "admin", "password": TEST_ADMIN_PASSWORD},
+        headers={"origin": "http://testserver"},
+    )
+
+    assert response.status_code == 200, response.text
+
+
 def test_input_and_sql_injection(client):
     h, u = signup(client)
     assert client.get("/api/matches?search=%27%20OR%201%3D1%20--").status_code == 200

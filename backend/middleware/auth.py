@@ -2,8 +2,7 @@ import secrets
 from fastapi import Depends, HTTPException, Request
 from backend.db import get_db
 from backend.models.entities import User, Session, Setting, now
-from backend.utils.security import decode
-from backend.config import URL
+from backend.utils.security import decode, same_origin
 
 
 def identity(request: Request, db=Depends(get_db, scope="function")):
@@ -37,7 +36,7 @@ def identity(request: Request, db=Depends(get_db, scope="function")):
         ):
             raise HTTPException(401, "Administrator session expired.")
     if request.method not in ("GET", "HEAD", "OPTIONS"):
-        if request.headers.get("origin") not in (None, URL):
+        if not same_origin(request):
             raise HTTPException(403, "Origin rejected.")
         if not secrets.compare_digest(
             request.headers.get("x-csrf-token", ""), session.csrf

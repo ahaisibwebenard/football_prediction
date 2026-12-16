@@ -14,8 +14,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi import Depends
 from backend.db import get_db, SessionLocal
 from backend.models.entities import Setting
-from backend.config import ROOT, ENV, HOSTS, URL
+from backend.config import ROOT, ENV, HOSTS
 from backend.routes import auth, user, admin
+from backend.utils.security import same_origin
 
 
 def sync_live_data():
@@ -82,7 +83,7 @@ async def harden(request: Request, call_next):
     if length.isdigit() and int(length) > 65536:
         return JSONResponse({"detail": "Request too large."}, 413)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
-        if request.headers.get("origin") not in (None, URL):
+        if not same_origin(request):
             return JSONResponse({"detail": "Origin rejected."}, 403)
     try:
         response = await call_next(request)

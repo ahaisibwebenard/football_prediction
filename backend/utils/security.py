@@ -1,12 +1,32 @@
 import hashlib
 import secrets
 from datetime import timedelta
+from urllib.parse import urlsplit
 import bcrypt
 import jwt
 from fastapi import HTTPException, Request, Response
 from sqlalchemy import select, update
 from backend.config import SECRET, COOKIE, SECURE
 from backend.models.entities import Session, User, RateBucket, now
+
+
+def same_origin(request):
+    origin = request.headers.get("origin")
+    if not origin:
+        return True
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        return False
+    host = request.headers.get("host", "")
+    return (
+        parsed.scheme in ("http", "https")
+        and parsed.netloc.casefold() == host.casefold()
+        and parsed.path in ("", "/")
+        and not parsed.query
+        and not parsed.fragment
+        and (parsed.scheme == "https" if SECURE else parsed.scheme == request.url.scheme)
+    )
 
 
 def hash_password(value):

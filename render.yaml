@@ -15,7 +15,7 @@ services:
       - key: APP_ENV
         value: production
       - key: APP_URL
-        value: https://football-prediction.onrender.com
+        value: https://football-prediction-1-6djs.onrender.com
       - key: DATABASE_URL
         value: sqlite:///./predictpro.db
       - key: JWT_SECRET
@@ -27,7 +27,7 @@ services:
       - key: SEED_ADMIN_EMAIL
         value: admin@example.com
       - key: ALLOWED_HOSTS
-        value: football-prediction.onrender.com,localhost,127.0.0.1,testserver
+        value: football-prediction-1-6djs.onrender.com,football-prediction.onrender.com,localhost,127.0.0.1,testserver
       - key: FOOTBALL_API_KEY
         sync: false
       - key: FOOTBALL_COMPETITIONS

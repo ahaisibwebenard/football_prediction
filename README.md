@@ -71,7 +71,7 @@ Linux/macOS equivalents use `.venv/bin/python`. Run one web worker with SQLite. 
 
 The independent Poisson goal model calculates a score grid for 0–24 goals per team, normalizes its numerical mass, and derives Home/Draw/Away, Over/Under 1.5, 2.5 and 3.5, Both Teams To Score, expected goals, and the most likely exact score probabilities. The **Hottest 10** page ranks upcoming provider-sourced fixtures by their strongest estimated result or goals market; it is a probability ranking, not a guarantee or betting-value claim. Competitions are labeled and sorted by the provider's country/area metadata.
 
-The Hottest 10 page also displays model fair decimal odds (`1 / estimated probability`) and an illustrative stake return calculator. These are not bookmaker prices or a promise of profit, and the page does not force a 10.0 minimum: real quoted prices are not available to the model, and a 10.0+ price implies an estimated probability of 10% or lower.
+Each fixture receives a clear form-based pick from match result, goal totals, and both-teams-to-score markets. The selected pick must have model fair odds of at least 1.50; lower-priced selections are not recommended or shown as picks. Games to Watch shows a combined model fair price only when the displayed picks multiply to at least 10.00. These are estimates from historical results, not current BetPawa bookmaker quotes or a promise of profit. The project has no documented BetPawa odds feed configured, so actual prices must be checked with the bookmaker.
 
 Corner forecasts are intentionally not shown: football-data.org's configured competition-match feed does not provide the historical match corner counts needed to estimate them responsibly. No corner data is invented. Other player or match-stat markets are likewise omitted unless a data provider supplies suitable historical inputs.
 
@@ -82,6 +82,7 @@ Features use only real completed matches in the same competition and data source
 - Elo starts at 1500, updates chronologically with K=24, and uses a 65-point home adjustment when updating match expectations.
 - Capped Elo, recent points-per-match and up to five earlier head-to-head meetings adjust expected goals. Expected goal means are capped between 0.2 and 4.5 for numerical stability.
 - “Higher”, “Moderate” and “Low” confidence combine the largest outcome probability with recent-match sample counts. These are descriptive labels, not calibrated confidence intervals.
+- Recommended picks are the most probable modeled market among selections whose model fair odds are at least 1.50. They are form-based estimates, not evidence of value against live bookmaker prices.
 
 **Calibrate model** performs walk-forward grid selection of the Elo multiplier using real earlier results. It persists a versioned model setting for **new snapshots only**. Existing forecasts remain unchanged. Its report is a tuning-set score, not independent test accuracy. The predictor is an explainable Poisson/Elo statistical model, not a generative AI service; it needs real historical results and does not guarantee outcomes.
 

@@ -8,6 +8,7 @@ from backend.services.prediction import (
     get_prediction,
     evaluate,
     history_for,
+    recommended_pick,
     retrain,
 )
 
@@ -23,6 +24,48 @@ def test_poisson_distribution():
     assert 0 <= p["btts"] <= 1
     assert p["expected_goals"]["home"] > p["expected_goals"]["away"]
     assert p["confidence"] == "Low" and len(p["explanation"]) >= 5
+    assert p["recommendation"]["fair_odds"] >= 1.5
+
+
+def test_recommended_pick_uses_a_clear_market_and_respects_minimum_odds():
+    prediction = {
+        "probabilities": {"Home": 0.7, "Draw": 0.15, "Away": 0.15},
+        "goal_lines": {
+            "over_1_5": 0.8,
+            "under_1_5": 0.2,
+            "over_2_5": 0.55,
+            "under_2_5": 0.45,
+            "over_3_5": 0.33,
+            "under_3_5": 0.67,
+        },
+        "btts": 0.52,
+    }
+
+    pick = recommended_pick(prediction)
+
+    assert pick["selection"] == "Over 2.5 goals"
+    assert pick["probability"] == 0.55
+    assert pick["fair_odds"] >= 1.5
+
+
+def test_recommended_pick_names_the_home_team_for_a_result_call():
+    prediction = {
+        "probabilities": {"Home": 0.6, "Draw": 0.25, "Away": 0.15},
+        "goal_lines": {
+            "over_1_5": 0.75,
+            "under_1_5": 0.25,
+            "over_2_5": 0.53,
+            "under_2_5": 0.47,
+            "over_3_5": 0.3,
+            "under_3_5": 0.7,
+        },
+        "btts": 0.5,
+    }
+
+    pick = recommended_pick(prediction, "Manchester United", "Liverpool")
+
+    assert pick["selection"] == "Manchester United win"
+    assert pick["fair_odds"] >= 1.5
 
 
 def test_initialization_cleanup_removes_sample_fixtures(client, db):
@@ -351,6 +394,10 @@ def test_live_ingestion_and_filters(client, monkeypatch):
     assert len(next_matchday["items"]) == 1
     assert hot["items"][0]["best_market_probability"] > 0
     assert hot["items"][0]["best_market"]
+    assert hot["items"][0]["recommendation"]["fair_odds"] >= 1.5
+    assert hot["items"][0]["recommendation"]["selection"] != "Home win"
+    assert hot["accumulator"]["available"] is False
+    assert hot["accumulator"]["total_fair_odds"] is None
     assert abs(
         hot["items"][0]["best_market_fair_odds"]
         - 1 / hot["items"][0]["best_market_probability"]
@@ -366,6 +413,47 @@ def test_live_ingestion_and_filters(client, monkeypatch):
     lid = rows[0]["league_id"]
     assert len(client.get(f"/api/matches?team={tid}&league={lid}").json()["items"]) == 1
     assert client.get("/api/matches?date=" + future[:10]).json()["total"] >= 1
+
+
+def test_games_to_watch_only_shows_accumulator_when_total_reaches_ten(client, db):
+    league = League(name="Accumulator League", code="ACCUM", country="Uganda")
+    db.add(league)
+    db.flush()
+    home = Team(name="Accumulator Home", league_id=league.id)
+    away = Team(name="Accumulator Away", league_id=league.id)
+    db.add_all([home, away])
+    db.flush()
+    kickoff = now() + timedelta(days=3)
+    fixtures = [
+        Match(
+            league_id=league.id,
+            home_id=home.id,
+            away_id=away.id,
+            kickoff=kickoff + timedelta(minutes=index),
+            status="SCHEDULED",
+            source="live",
+        )
+        for index in range(6)
+    ]
+    db.add_all(fixtures)
+    db.commit()
+    headers = login(client)
+
+    response = client.get(
+        "/api/predictions/top?date=" + kickoff.date().isoformat(),
+        headers=headers,
+    )
+    result = response.json()
+
+    assert response.status_code == 200
+    assert len(result["items"]) == 6
+    assert all(item["recommendation"]["fair_odds"] >= 1.5 for item in result["items"])
+    assert result["accumulator"]["available"] is True
+    assert result["accumulator"]["total_fair_odds"] >= 10.0
+    combined = 1.0
+    for item in result["items"]:
+        combined *= item["best_market_fair_odds"]
+    assert result["accumulator"]["total_fair_odds"] == round(combined, 2)
 
 
 def test_all_competitions_discovers_provider_access(client, monkeypatch):

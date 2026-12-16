@@ -16,9 +16,25 @@ from backend.models.entities import (
     Prediction,
     now,
 )
-from backend.services.prediction import get_prediction
+from backend.services.prediction import (
+    MIN_ACCUMULATOR_ODDS,
+    MIN_RECOMMENDED_ODDS,
+    get_prediction,
+    recommended_pick,
+)
 
 router = APIRouter(prefix="/api", dependencies=[Depends(identity)], tags=["Football"])
+
+
+def ensure_upcoming_predictions(db, fixtures):
+    checked_at = now()
+    for fixture in fixtures:
+        if (
+            fixture.source != "sample"
+            and fixture.status == "SCHEDULED"
+            and fixture.kickoff > checked_at
+        ):
+            get_prediction(db, fixture)
 
 
 @router.get("/catalog")
@@ -69,13 +85,7 @@ def matches(
         Match.kickoff.desc() if status == "FINISHED" else Match.kickoff
     )
     fixtures = list(db.scalars(query.limit(limit).offset(offset)))
-    for fixture in fixtures:
-        if (
-            fixture.source != "sample"
-            and fixture.status == "SCHEDULED"
-            and fixture.kickoff > now()
-        ):
-            get_prediction(db, fixture)
+    ensure_upcoming_predictions(db, fixtures)
     return {
         "items": [
             match_json(db, fixture, user.id)
@@ -87,7 +97,9 @@ def matches(
 
 @router.get("/matches/{mid}")
 def match(mid: int, user=Depends(identity), db=Depends(get_db, scope="function")):
-    return match_json(db, require(db, Match, mid), user.id, True)
+    fixture = require(db, Match, mid)
+    ensure_upcoming_predictions(db, [fixture])
+    return match_json(db, fixture, user.id, True)
 
 
 @router.get("/predictions/top")
@@ -101,12 +113,10 @@ def top_predictions(
     else:
         next_kickoff = db.scalar(
             select(Match.kickoff)
-            .join(Prediction, Prediction.match_id == Match.id)
             .where(
                 Match.source == "live",
                 Match.status == "SCHEDULED",
                 Match.kickoff > now(),
-                Prediction.eligible.is_(True),
             )
             .order_by(Match.kickoff)
             .limit(1)
@@ -114,6 +124,21 @@ def top_predictions(
         selected_date = next_kickoff.date() if next_kickoff else now().date()
     day_start = datetime.combine(selected_date, time.min)
     day_end = day_start + timedelta(days=1)
+    fixtures = list(
+        db.scalars(
+            select(Match)
+            .where(
+                Match.source == "live",
+                Match.status == "SCHEDULED",
+                Match.kickoff >= day_start,
+                Match.kickoff < day_end,
+                Match.kickoff > now(),
+            )
+            .order_by(Match.kickoff)
+            .limit(500)
+        )
+    )
+    ensure_upcoming_predictions(db, fixtures)
     matches = list(
         db.scalars(
             select(Match)
@@ -136,6 +161,13 @@ def top_predictions(
             select(Prediction).where(Prediction.match_id == fixture.id)
         )
         data = json.loads(prediction.payload)
+        pick = recommended_pick(
+            data,
+            db.get(Team, fixture.home_id).name,
+            db.get(Team, fixture.away_id).name,
+        )
+        if not pick:
+            continue
         markets = {
             "Home win": data["probabilities"]["Home"],
             "Draw": data["probabilities"]["Draw"],
@@ -156,18 +188,18 @@ def top_predictions(
                 probability = data["goal_lines"][key]
                 markets[label] = probability
                 goal_markets[key] = probability
-        market, probability = max(markets.items(), key=lambda item: item[1])
         sample_size = sum(data["sample_sizes"][team] for team in ("home", "away"))
         ranked.append(
             (
-                probability,
+                pick["probability"],
                 sample_size,
                 fixture.kickoff,
                 {
                     **match_json(db, fixture, user.id),
-                    "best_market": market,
-                    "best_market_probability": probability,
-                    "best_market_fair_odds": round(1 / probability, 2),
+                    "best_market": pick["selection"],
+                    "best_market_probability": pick["probability"],
+                    "best_market_fair_odds": pick["fair_odds"],
+                    "recommendation": pick,
                     "markets": {
                         "result": data["probabilities"],
                         "goals": goal_markets,
@@ -200,10 +232,25 @@ def top_predictions(
     items = [row[3] for row in ranked[:10]]
     for rank, item in enumerate(items, start=1):
         item["rank"] = rank
+    combined_odds = 1.0
+    for item in items:
+        combined_odds *= item["best_market_fair_odds"]
+    accumulator_available = (
+        len(items) >= 2 and combined_odds >= MIN_ACCUMULATOR_ODDS
+    )
     return {
         "date": selected_date.isoformat(),
         "items": items,
         "eligible_live_fixtures": len(ranked),
+        "minimum_selection_odds": MIN_RECOMMENDED_ODDS,
+        "accumulator": {
+            "available": accumulator_available,
+            "selections": len(items),
+            "minimum_odds": MIN_ACCUMULATOR_ODDS,
+            "total_fair_odds": round(combined_odds, 2)
+            if accumulator_available
+            else None,
+        },
     }
 
 

@@ -11,10 +11,40 @@ from backend.models.entities import Match, Prediction, Setting, Team, now
 
 OUTCOMES = ("Home", "Draw", "Away")
 BASE_VERSION = "poisson-elo-v1"
+MIN_RECOMMENDED_ODDS = 1.5
+MIN_ACCUMULATOR_ODDS = 10.0
 
 
 def outcome(h, a):
     return "Home" if h > a else "Away" if a > h else "Draw"
+
+
+def recommended_pick(prediction, home_name=None, away_name=None):
+    probabilities = prediction["probabilities"]
+    goal_lines = prediction["goal_lines"]
+    markets = (
+        (f"{home_name} win" if home_name else "Home win", probabilities["Home"]),
+        ("Draw", probabilities["Draw"]),
+        (f"{away_name} win" if away_name else "Away win", probabilities["Away"]),
+        ("Over 1.5 goals", goal_lines["over_1_5"]),
+        ("Under 1.5 goals", goal_lines["under_1_5"]),
+        ("Over 2.5 goals", goal_lines["over_2_5"]),
+        ("Under 2.5 goals", goal_lines["under_2_5"]),
+        ("Over 3.5 goals", goal_lines["over_3_5"]),
+        ("Under 3.5 goals", goal_lines["under_3_5"]),
+        ("Both teams to score — Yes", prediction["btts"]),
+        ("Both teams to score — No", 1 - prediction["btts"]),
+    )
+    qualified = [
+        {
+            "selection": label,
+            "probability": probability,
+            "fair_odds": round(1 / probability, 2),
+        }
+        for label, probability in markets
+        if 0 < probability <= 1 / MIN_RECOMMENDED_ODDS
+    ]
+    return max(qualified, key=lambda pick: pick["probability"]) if qualified else None
 
 
 def goals(lam):
@@ -114,7 +144,7 @@ def calculate(home_id, away_id, history, elo_weight=0.18):
         if probs[winner] >= 0.48 and min(hn, an) >= 5
         else "Low"
     )
-    return {
+    result = {
         "probabilities": probs,
         "expected_goals": {"home": xh, "away": xa},
         "scoreline": f"{best[0]}–{best[1]}",
@@ -147,6 +177,14 @@ def calculate(home_id, away_id, history, elo_weight=0.18):
         ],
         "assumptions": "Independent goals; stable recent strength; league priors 1.45 home / 1.15 away for sparse data.",
     }
+    result["recommendation"] = recommended_pick(result)
+    if result["recommendation"]:
+        pick = result["recommendation"]
+        result["explanation"].append(
+            f"Recommended angle: {pick['selection']} at {pick['probability']:.1%} estimated probability "
+            f"({pick['fair_odds']:.2f} model fair odds); selections below 1.50 are excluded."
+        )
+    return result
 
 
 def history_for(db, m):
@@ -176,6 +214,11 @@ def get_prediction(db, m, retrospective=False):
         else {"elo_weight": 0.18, "version": BASE_VERSION}
     )
     data = calculate(m.home_id, m.away_id, history_for(db, m), settings["elo_weight"])
+    data["recommendation"] = recommended_pick(
+        data,
+        db.get(Team, m.home_id).name,
+        db.get(Team, m.away_id).name,
+    )
     eligible = m.status == "SCHEDULED" and m.kickoff > now() and not retrospective
     p = Prediction(
         match_id=m.id,

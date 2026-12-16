@@ -35,6 +35,16 @@ h1{font-size:2.25rem}
 .hot-meter{height:5px;overflow:hidden;border-radius:4px;background:var(--line)}
 .hot-meter span{display:block;height:100%;background:var(--green)}
 .hot-disclaimer{margin:18px 0;color:var(--muted);font-size:.78rem}
+.hot-accumulator{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 20px;margin:18px 0;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:8px}
+.hot-accumulator div{display:grid;gap:5px}
+.hot-accumulator small{font-size:.68rem;font-weight:700;color:var(--muted)}
+.hot-accumulator div>strong{font:600 1.8rem Georgia,serif;color:var(--green)}
+.hot-accumulator p{margin:0;color:var(--muted);font-size:.78rem}
+.hot-accumulator>span{font-size:.8rem;color:var(--muted)}
+.hot-accumulator>span b{color:var(--text);font-size:1rem}
+.hot-accumulator.unavailable{display:block;border-left-color:var(--line)}
+.hot-accumulator.unavailable strong{font-size:.95rem;color:var(--text)}
+.hot-accumulator.unavailable p{margin-top:5px}
 @media(max-width:760px){.hot-row{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:16px 4px}.hot-pick{grid-column:2;border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.hot-intro{padding:16px;align-items:flex-start}.hot-count{font-size:.72rem}.hot-count strong{font-size:1.8rem}}
 @media(max-width:760px){.club-shortcuts,.sync-panel{align-items:flex-start;flex-direction:column}.club-buttons{width:100%}}
 @media(max-width:430px){.hot-intro{display:block}.hot-count{margin-top:10px}.hot-teams{font-size:1rem}.hot-rank{font-size:1.6rem}}
@@ -66,6 +76,7 @@ h1{font-size:2.25rem}
 .hot-payout strong{display:block;margin-top:3px;color:var(--text);font-size:.9rem}
 @media(max-width:900px){.hot-stake-panel{grid-template-columns:1fr 1fr}.hot-stake-panel p{grid-column:1/-1}}
 @media(max-width:650px){.hot-stake-panel{grid-template-columns:1fr;gap:10px}.hot-stake-panel p{grid-column:auto}.hot-line{grid-template-columns:minmax(75px,1fr) repeat(3,minmax(0,1fr));gap:4px}.hot-line b{white-space:normal;overflow-wrap:anywhere}}
+@media(max-width:650px){.hot-accumulator{align-items:flex-start;flex-direction:column;gap:12px;padding:15px}}
 .auth-layout{grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr);background:var(--bg)}
 .auth-story{justify-content:space-between;gap:44px;background-color:#123629;background-image:repeating-linear-gradient(135deg,transparent 0 46px,#ffffff08 47px 48px);color:#f5fbf7}
 .auth-story .brand{align-self:flex-start}

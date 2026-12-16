@@ -1,7 +1,7 @@
 import json
 from sqlalchemy import select
 from backend.models.entities import Team, League, Match, Prediction, Follow
-from backend.services.prediction import history_for
+from backend.services.prediction import history_for, recommended_pick
 
 
 def match_json(db, m, user_id=None, detail=False):
@@ -28,7 +28,12 @@ def match_json(db, m, user_id=None, detail=False):
         league=league.name,
         country=league.country,
     )
-    result["prediction"] = json.loads(p.payload) if p else None
+    prediction = json.loads(p.payload) if p else None
+    if prediction:
+        prediction["recommendation"] = prediction.get(
+            "recommendation"
+        ) or recommended_pick(prediction, home.name, away.name)
+    result["prediction"] = prediction
     result["prediction_id"] = p.id if p else None
     result["eligible"] = p.eligible if p else False
     result["correct"] = p.correct if p else None
