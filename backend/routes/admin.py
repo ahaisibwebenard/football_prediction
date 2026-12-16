@@ -37,7 +37,7 @@ from backend.utils.security import (
 from backend.controllers.common import require, audit
 from backend.controllers.matches import match_json
 from backend.services.recovery import create_reset
-from backend.services.football import refresh, notify_result
+from backend.services.football import refresh, notify_result, record_sync_status
 from backend.services.prediction import get_prediction, retrain
 from backend.routes.user import model_metrics
 
@@ -311,7 +311,9 @@ def logs(
 def sync(request: Request, actor=Depends(admin), db=Depends(get_db, scope="function")):
     audit(db, request, actor, "SYNC_DATA", "football-data.org")
     db.commit()
-    return refresh(db)
+    report = refresh(db)
+    record_sync_status(db, report)
+    return report
 
 
 @router.post("/retrain")
@@ -327,6 +329,7 @@ def settings(actor=Depends(admin), db=Depends(get_db, scope="function")):
     maintenance = db.get(Setting, "maintenance")
     key = db.get(Setting, "api_key")
     competitions = db.get(Setting, "football_competitions")
+    sync_status = db.get(Setting, "football_sync_status")
     return {
         "site_name": name.value if name else "PredictPro",
         "maintenance": bool(maintenance and maintenance.value == "true"),
@@ -338,6 +341,7 @@ def settings(actor=Depends(admin), db=Depends(get_db, scope="function")):
             if competitions
             else os.getenv("FOOTBALL_COMPETITIONS", "ALL")
         ),
+        "sync_status": json.loads(sync_status.value) if sync_status else None,
     }
 
 

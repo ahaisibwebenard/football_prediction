@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -19,18 +20,21 @@ from backend.routes import auth, user, admin
 
 def sync_live_data():
     from backend.seed.seed import clear_sample_data
-    from backend.services.football import refresh
+    from backend.services.football import record_sync_status, refresh
 
     with SessionLocal() as db:
         removed = clear_sample_data(db)
         if removed:
             db.commit()
         report = refresh(db)
+        record_sync_status(db, report)
         db.commit()
         logging.info(
-            "Football sync source=%s synced=%s",
+            "Football sync source=%s synced=%s message=%s errors=%s",
             report.get("source"),
             report.get("synced", 0),
+            report.get("message", ""),
+            report.get("errors", []),
         )
 
 
@@ -130,10 +134,20 @@ async def validation(request, exc):
 def site(db=Depends(get_db, scope="function")):
     name = db.get(Setting, "site_name")
     api_key = db.get(Setting, "api_key")
+    sync_status = db.get(Setting, "football_sync_status")
     configured_key = api_key.value if api_key else os.getenv("FOOTBALL_API_KEY", "")
+    public_status = None
+    if sync_status:
+        saved_status = json.loads(sync_status.value)
+        public_status = {
+            key: saved_status[key]
+            for key in ("source", "synced", "message", "checked_at")
+            if key in saved_status
+        }
     return {
         "site_name": name.value if name else "PredictPro",
         "live_data_configured": bool(configured_key),
+        "sync_status": public_status,
     }
 
 

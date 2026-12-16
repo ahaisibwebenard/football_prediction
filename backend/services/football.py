@@ -52,6 +52,25 @@ def fetch_competitions(key):
     return _provider_get_json("https://api.football-data.org/v4/competitions", key)
 
 
+def record_sync_status(db, report):
+    from backend.models.entities import Setting
+
+    errors = report.get("errors", [])
+    status = {
+        "source": report.get("source", "unavailable"),
+        "synced": report.get("synced", 0),
+        "message": report.get("message", "Fixture sync finished."),
+        "error_count": len(errors),
+        "errors": errors[:5],
+        "checked_at": now().isoformat(),
+    }
+    setting = db.get(Setting, "football_sync_status")
+    if setting:
+        setting.value = json.dumps(status)
+    else:
+        db.add(Setting(key="football_sync_status", value=json.dumps(status)))
+
+
 def refresh(db):
     from backend.models.entities import Setting
 

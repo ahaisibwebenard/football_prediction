@@ -36,12 +36,26 @@ h1{font-size:2.25rem}
 .hot-meter span{display:block;height:100%;background:var(--green)}
 .hot-disclaimer{margin:18px 0;color:var(--muted);font-size:.78rem}
 @media(max-width:760px){.hot-row{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:16px 4px}.hot-pick{grid-column:2;border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.hot-intro{padding:16px;align-items:flex-start}.hot-count{font-size:.72rem}.hot-count strong{font-size:1.8rem}}
+@media(max-width:760px){.club-shortcuts,.sync-panel{align-items:flex-start;flex-direction:column}.club-buttons{width:100%}}
 @media(max-width:430px){.hot-intro{display:block}.hot-count{margin-top:10px}.hot-teams{font-size:1rem}.hot-rank{font-size:1.6rem}}
 .hot-stake-panel{display:grid;grid-template-columns:minmax(180px,260px) minmax(160px,220px) 1fr;align-items:end;gap:16px;padding:16px 20px;margin:0 0 20px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .prediction-result{padding:4px 8px;border-radius:5px;font-size:.65rem;white-space:nowrap}
 .prediction-result.hit{color:var(--green);background:var(--green-dark)}
 .prediction-result.miss{color:var(--red);background:#ff929e18}
 .prediction-result.pending{color:var(--muted);background:var(--panel2)}
+.club-shortcuts{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 20px;padding:17px 20px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+.club-shortcuts h2{margin:0 0 5px}
+.club-shortcuts p,.club-prompt{margin:0;color:var(--muted);font-size:.8rem}
+.club-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.club-buttons .button{font-size:.75rem}
+.club-prompt{padding:10px 0 20px}
+.club-prompt a{color:var(--green);font-weight:650}
+.empty-actions{display:flex;justify-content:center;margin:-18px 0 20px}
+.sync-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:900px}
+.sync-panel h2{margin-bottom:10px}
+.sync-panel p{margin-bottom:6px}
+.sync-panel details{margin-top:10px;font-size:.75rem;color:var(--muted)}
+.sync-panel details small{overflow-wrap:anywhere}
 .hot-stake-panel label{margin:0;font-size:.8rem}
 .hot-stake-panel input{margin-top:7px;min-height:42px}
 .hot-stake-panel p{margin:0;color:var(--muted);font-size:.77rem;line-height:1.55}

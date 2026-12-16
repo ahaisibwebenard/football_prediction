@@ -87,7 +87,22 @@ def top_predictions(
     user=Depends(identity),
     db=Depends(get_db, scope="function"),
 ):
-    selected_date = date_type.fromisoformat(date) if date else now().date()
+    if date:
+        selected_date = date_type.fromisoformat(date)
+    else:
+        next_kickoff = db.scalar(
+            select(Match.kickoff)
+            .join(Prediction, Prediction.match_id == Match.id)
+            .where(
+                Match.source == "live",
+                Match.status == "SCHEDULED",
+                Match.kickoff > now(),
+                Prediction.eligible.is_(True),
+            )
+            .order_by(Match.kickoff)
+            .limit(1)
+        )
+        selected_date = next_kickoff.date() if next_kickoff else now().date()
     day_start = datetime.combine(selected_date, time.min)
     day_end = day_start + timedelta(days=1)
     matches = list(
@@ -293,5 +308,5 @@ def model_metrics(db):
     return {
         "groups": groups,
         "trend": trend,
-        "note": "Only predictions frozen before kickoff enter prospective accuracy. Historical backtests are separate. Brier score: lower is better (0–2).",
+        "note": "Only calls saved before kickoff count toward live accuracy. Historical sample results are shown separately.",
     }

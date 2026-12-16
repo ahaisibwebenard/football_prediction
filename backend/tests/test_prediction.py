@@ -129,6 +129,13 @@ def test_offline_sync_and_calibration(client, db, monkeypatch):
     before = client.get("/api/matches?status=ALL").json()["total"]
     report = client.post("/api/admin/sync", json={}, headers=h).json()
     assert report["source"] == "unavailable"
+    site = client.get("/api/site").json()
+    assert not site["live_data_configured"]
+    assert site["sync_status"]["source"] == "unavailable"
+    assert "No football-data.org API key" in site["sync_status"]["message"]
+    admin_settings = client.get("/api/admin/settings", headers=h).json()
+    assert admin_settings["sync_status"]["source"] == "unavailable"
+    assert admin_settings["sync_status"]["error_count"] == 0
     assert client.get("/api/matches?status=ALL").json()["total"] == before
     m = db.scalar(select(Match).where(Match.status == "SCHEDULED"))
     snapshot = get_prediction(db, m).payload
@@ -229,6 +236,9 @@ def test_live_ingestion_and_filters(client, monkeypatch):
     hot = client.get("/api/predictions/top?date=" + future[:10]).json()
     assert len(hot["items"]) == 1
     assert hot["date"] == future[:10]
+    next_matchday = client.get("/api/predictions/top").json()
+    assert next_matchday["date"] == future[:10]
+    assert len(next_matchday["items"]) == 1
     assert hot["items"][0]["best_market_probability"] > 0
     assert hot["items"][0]["best_market"]
     assert abs(

@@ -9,7 +9,7 @@ Errors use `{"detail":"message"}` or a validation array of `loc`/`msg`. Status c
 | Method | Path | Request / purpose |
 |---|---|---|
 | GET | `/health` | Health check |
-| GET | `/site` | Site name and whether live football data is configured; no secrets |
+| GET | `/site` | Site name, whether live data is configured, and the latest safe sync summary; no secrets |
 | POST | `/auth/signup` | `{name,email,username,password}`; role always USER |
 | POST | `/auth/login` | `{login,password}`; login accepts email or username |
 | POST | `/auth/forgot` | `{email}`; generic response |
@@ -28,7 +28,7 @@ Names are 2–80 plain-text characters. Usernames use 3–30 letters or digits a
 | GET | `/catalog` | Country-sorted leagues (with country), teams and account's favorite flags |
 | GET | `/matches` | Filters: `league`, `date` (UTC YYYY-MM-DD), `team`, `search`, `status` (SCHEDULED/FINISHED/ALL), `limit` (1–100), `offset`; returns `{items,total}` |
 | GET | `/matches/{id}` | Match, stored prediction and prior head-to-head |
-| GET | `/predictions/top` | Top 10 upcoming provider-sourced fixtures, ranked by each fixture's strongest estimated result/goals market; includes model fair decimal odds (`1 / probability`) per market and selected market |
+| GET | `/predictions/top` | Top 10 upcoming provider-sourced fixtures, ranked by each fixture's strongest estimated result/goals market; without a date, selects the next available matchday. Includes fair decimal odds (`1 / probability`) per market |
 | POST | `/matches/{id}/follow` | Toggle following; new follows close at kickoff |
 | POST | `/favorites/{team_id}` | Toggle favorite |
 | GET | `/history` | Stored predictions; 50 per page, `offset` |
@@ -56,7 +56,7 @@ Match timestamps returned by the API are UTC without an offset suffix; the suppl
 | GET | `/admin/audit` | Latest 100 audit records; `offset` |
 | POST | `/admin/sync` | Import configured competitions; reports unavailable data without synthetic fallback |
 | POST | `/admin/retrain` | Walk-forward Elo multiplier calibration |
-| GET | `/admin/settings` | Site name, maintenance, API-key configured flag and competition scope |
+| GET | `/admin/settings` | Site name, maintenance, API-key configured flag, competition scope, and latest sync report |
 | PUT | `/admin/settings` | `{site_name,maintenance,api_key?,competition_codes?}`; use `ALL` or comma-separated provider codes; omit key to retain, empty string to disable |
 | POST / PUT | `/admin/leagues` / `/admin/leagues/{id}` | `{name,code,country?}` |
 | DELETE | `/admin/leagues/{id}` | Delete if unreferenced |
