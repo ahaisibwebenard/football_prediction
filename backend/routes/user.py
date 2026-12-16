@@ -16,6 +16,7 @@ from backend.models.entities import (
     Prediction,
     now,
 )
+from backend.services.prediction import get_prediction
 
 router = APIRouter(prefix="/api", dependencies=[Depends(identity)], tags=["Football"])
 
@@ -67,10 +68,18 @@ def matches(
     query = query.order_by(
         Match.kickoff.desc() if status == "FINISHED" else Match.kickoff
     )
+    fixtures = list(db.scalars(query.limit(limit).offset(offset)))
+    for fixture in fixtures:
+        if (
+            fixture.source != "sample"
+            and fixture.status == "SCHEDULED"
+            and fixture.kickoff > now()
+        ):
+            get_prediction(db, fixture)
     return {
         "items": [
-            match_json(db, match, user.id)
-            for match in db.scalars(query.limit(limit).offset(offset))
+            match_json(db, fixture, user.id)
+            for fixture in fixtures
         ],
         "total": total,
     }

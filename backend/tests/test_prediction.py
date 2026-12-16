@@ -153,6 +153,42 @@ def test_offline_sync_backfills_predictions_and_history(client, db, monkeypatch)
     assert second_report["results_evaluated"] == 0
 
 
+def test_match_list_generates_missing_upcoming_prediction_without_sync(client, db):
+    league = League(
+        name="Request-time Forecast League", code="REQUEST", country="Uganda"
+    )
+    db.add(league)
+    db.flush()
+    home = Team(name="Request-time Home", league_id=league.id)
+    away = Team(name="Request-time Away", league_id=league.id)
+    db.add_all([home, away])
+    db.flush()
+    fixture = Match(
+        league_id=league.id,
+        home_id=home.id,
+        away_id=away.id,
+        kickoff=now() + timedelta(days=3),
+        status="SCHEDULED",
+        source="live",
+    )
+    db.add(fixture)
+    db.commit()
+    fixture_id = fixture.id
+    headers = login(client)
+
+    response = client.get("/api/matches?status=SCHEDULED", headers=headers)
+
+    assert response.status_code == 200
+    item = next(row for row in response.json()["items"] if row["id"] == fixture_id)
+    assert item["prediction"] is not None
+    assert item["eligible"] is True
+    assert set(item["prediction"]["probabilities"]) == {"Home", "Draw", "Away"}
+    assert (
+        db.scalar(select(Prediction).where(Prediction.match_id == fixture_id))
+        is not None
+    )
+
+
 def test_history_cannot_read_future_results(client, db):
     m = db.scalar(select(Match).where(Match.status == "SCHEDULED"))
     original = calculate(m.home_id, m.away_id, history_for(db, m))
