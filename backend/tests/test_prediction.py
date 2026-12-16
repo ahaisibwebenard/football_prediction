@@ -2,7 +2,7 @@ import json
 from datetime import timedelta
 from sqlalchemy import select
 from conftest import login, signup
-from backend.models.entities import Match, Prediction, now
+from backend.models.entities import League, Match, Prediction, Team, now
 from backend.services.prediction import (
     calculate,
     get_prediction,
@@ -77,6 +77,80 @@ def test_snapshots_no_leakage_and_metrics(client, db):
     assert group["total"] == len(evaluated)
     assert group["correct"] == expected_correct
     assert group["accuracy"] == group["correct"] / group["total"]
+
+
+def test_offline_sync_backfills_predictions_and_history(client, db, monkeypatch):
+    monkeypatch.delenv("FOOTBALL_API_KEY", raising=False)
+    league = League(
+        name="Offline Prediction League",
+        code="OFFLINE",
+        country="Uganda",
+    )
+    db.add(league)
+    db.flush()
+    home = Team(name="Offline Home", league_id=league.id)
+    away = Team(name="Offline Away", league_id=league.id)
+    db.add_all([home, away])
+    db.flush()
+    finished = Match(
+        league_id=league.id,
+        home_id=home.id,
+        away_id=away.id,
+        kickoff=now() - timedelta(days=2),
+        status="FINISHED",
+        home_goals=2,
+        away_goals=0,
+        source="live",
+    )
+    upcoming = Match(
+        league_id=league.id,
+        home_id=home.id,
+        away_id=away.id,
+        kickoff=now() + timedelta(days=2),
+        status="SCHEDULED",
+        source="live",
+    )
+    db.add_all([finished, upcoming])
+    db.commit()
+
+    headers = login(client)
+    report_response = client.post("/api/admin/sync", json={}, headers=headers)
+    assert report_response.status_code == 200
+    report = report_response.json()
+
+    finished_prediction = db.scalar(
+        select(Prediction).where(Prediction.match_id == finished.id)
+    )
+    upcoming_prediction = db.scalar(
+        select(Prediction).where(Prediction.match_id == upcoming.id)
+    )
+    assert report["source"] == "unavailable"
+    assert report["predictions_created"] == 2
+    assert report["historical_predictions_created"] == 1
+    assert report["results_evaluated"] == 1
+    assert finished_prediction.eligible is False
+    assert finished_prediction.correct in (True, False)
+    assert upcoming_prediction.eligible is True
+
+    archive = client.get("/api/history", headers=headers).json()["items"]
+    finished_record = next(item for item in archive if item["id"] == finished.id)
+    assert finished_record["prediction"] is not None
+    assert finished_record["correct"] is finished_prediction.correct
+    metrics = client.get("/api/metrics", headers=headers).json()
+    group = metrics["groups"]["live backtest"]
+    assert group["total"] == 1
+    assert group["correct"] == int(finished_prediction.correct)
+    assert group["accuracy"] == group["correct"] / group["total"]
+    sync_status = client.get("/api/admin/settings", headers=headers).json()[
+        "sync_status"
+    ]
+    assert sync_status["predictions_created"] == 2
+    assert sync_status["historical_predictions_created"] == 1
+    assert sync_status["results_evaluated"] == 1
+    second_report = client.post("/api/admin/sync", json={}, headers=headers).json()
+    assert second_report["predictions_created"] == 0
+    assert second_report["historical_predictions_created"] == 0
+    assert second_report["results_evaluated"] == 0
 
 
 def test_history_cannot_read_future_results(client, db):

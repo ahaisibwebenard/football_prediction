@@ -1,10 +1,18 @@
 import json
 import os
 import time
-from datetime import datetime
-from sqlalchemy import select
+from datetime import datetime, timedelta
+from sqlalchemy import or_, select
 import httpx
-from backend.models.entities import League, Team, Match, Follow, Notification, now
+from backend.models.entities import (
+    League,
+    Team,
+    Match,
+    Prediction,
+    Follow,
+    Notification,
+    now,
+)
 from backend.services.prediction import get_prediction, evaluate
 
 
@@ -59,6 +67,11 @@ def record_sync_status(db, report):
     status = {
         "source": report.get("source", "unavailable"),
         "synced": report.get("synced", 0),
+        "predictions_created": report.get("predictions_created", 0),
+        "historical_predictions_created": report.get(
+            "historical_predictions_created", 0
+        ),
+        "results_evaluated": report.get("results_evaluated", 0),
         "message": report.get("message", "Fixture sync finished."),
         "error_count": len(errors),
         "errors": errors[:5],
@@ -71,19 +84,83 @@ def record_sync_status(db, report):
         db.add(Setting(key="football_sync_status", value=json.dumps(status)))
 
 
+def backfill_predictions(db):
+    predictions_created = 0
+    historical_predictions_created = 0
+    results_evaluated = 0
+
+    upcoming = list(
+        db.scalars(
+            select(Match)
+            .outerjoin(Prediction, Prediction.match_id == Match.id)
+            .where(
+                Prediction.id.is_(None),
+                Match.source != "sample",
+                Match.status == "SCHEDULED",
+                Match.kickoff > now(),
+            )
+            .order_by(Match.kickoff, Match.id)
+        )
+    )
+    for match in upcoming:
+        get_prediction(db, match)
+        predictions_created += 1
+
+    recent_finished = list(
+        db.scalars(
+            select(Match)
+            .outerjoin(Prediction, Prediction.match_id == Match.id)
+            .where(
+                Match.source != "sample",
+                Match.status == "FINISHED",
+                Match.kickoff >= now() - timedelta(days=730),
+                Match.home_goals.is_not(None),
+                Match.away_goals.is_not(None),
+                or_(Prediction.id.is_(None), Prediction.correct.is_(None)),
+            )
+            .order_by(Match.kickoff, Match.id)
+        )
+    )
+    for match in recent_finished:
+        prediction = db.scalar(
+            select(Prediction).where(Prediction.match_id == match.id)
+        )
+        if prediction is None:
+            prediction = get_prediction(db, match, retrospective=True)
+            predictions_created += 1
+            historical_predictions_created += 1
+        if prediction.correct is None:
+            evaluate(db, match)
+            results_evaluated += 1
+
+    return {
+        "predictions_created": predictions_created,
+        "historical_predictions_created": historical_predictions_created,
+        "results_evaluated": results_evaluated,
+    }
+
+
+def _include_backfill(db, report):
+    report.update(backfill_predictions(db))
+    return report
+
+
 def refresh(db):
     from backend.models.entities import Setting
 
     saved = db.get(Setting, "api_key")
     key = saved.value if saved else os.getenv("FOOTBALL_API_KEY", "")
     if not key:
-        return {
-            "source": "unavailable",
-            "synced": 0,
-            "competitions": [],
-            "errors": [],
-            "message": "No football-data.org API key is configured. Add one in Admin settings or set FOOTBALL_API_KEY; no demo fixtures are generated.",
-        }
+        return _include_backfill(
+            db,
+            {
+                "source": "unavailable",
+                "synced": 0,
+                "competitions": [],
+                "errors": [],
+                "message": "No football-data.org API key is configured. Existing fixtures were retained and checked for missing predictions; no demo fixtures were generated.",
+            },
+        )
     count = 0
     errors = []
     configured = db.get(Setting, "football_competitions")
@@ -110,15 +187,18 @@ def refresh(db):
                 )
             )
         except (httpx.HTTPError, ValueError, KeyError) as exc:
-            return {
-                "source": "unavailable",
-                "synced": 0,
-                "competitions": [],
-                "errors": [
-                    f"ALL: {type(exc).__name__}; check API plan, key and connectivity."
-                ],
-                "message": "Competition discovery failed; existing records were retained.",
-            }
+            return _include_backfill(
+                db,
+                {
+                    "source": "unavailable",
+                    "synced": 0,
+                    "competitions": [],
+                    "errors": [
+                        f"ALL: {type(exc).__name__}; check API plan, key and connectivity."
+                    ],
+                    "message": "Competition discovery failed; existing records were retained and checked for missing predictions.",
+                },
+            )
     else:
         codes = list(
             dict.fromkeys(
@@ -128,13 +208,18 @@ def refresh(db):
             )
         )
     if not codes:
-        return {
-            "source": "unavailable",
-            "synced": 0,
-            "competitions": [],
-            "errors": ["No competitions are available to the configured API key."],
-            "message": "No provider competitions were available; existing records were retained.",
-        }
+        return _include_backfill(
+            db,
+            {
+                "source": "unavailable",
+                "synced": 0,
+                "competitions": [],
+                "errors": [
+                    "No competitions are available to the configured API key."
+                ],
+                "message": "No provider competitions were available; existing records were retained and checked for missing predictions.",
+            },
+        )
     for code in codes:
         if not code.isalnum():
             errors.append(f"{code}: invalid competition code.")
@@ -231,18 +316,17 @@ def refresh(db):
             errors.append(
                 f"{code}: {type(exc).__name__}; check API plan, key and connectivity."
             )
-    for m in db.scalars(
-        select(Match).where(Match.status == "SCHEDULED", Match.kickoff > now())
-    ):
-        get_prediction(db, m)
-    return {
-        "source": "live" if count or not errors else "unavailable",
-        "synced": count,
-        "competitions": codes,
-        "errors": errors,
-        "message": "Live sync complete."
-        if count
-        else "No live matches returned by the provider."
-        if not errors
-        else "Live sync failed. Existing records were retained; no demo fixtures were created.",
-    }
+    return _include_backfill(
+        db,
+        {
+            "source": "live" if count or not errors else "unavailable",
+            "synced": count,
+            "competitions": codes,
+            "errors": errors,
+            "message": "Live sync complete."
+            if count
+            else "No new live matches returned by the provider; existing records were checked for missing predictions."
+            if not errors
+            else "Live sync failed. Existing records were retained and checked for missing predictions; no demo fixtures were created.",
+        },
+    )

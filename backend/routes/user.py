@@ -1,7 +1,7 @@
 import json
 from datetime import date as date_type, datetime, time, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
-from sqlalchemy import select, func
+from sqlalchemy import case, select, func
 from backend.db import get_db
 from backend.middleware.auth import identity
 from backend.controllers.common import require
@@ -236,7 +236,11 @@ def history(
         db.scalars(
             select(Match)
             .join(Prediction)
-            .order_by(Prediction.created_at.desc())
+            .order_by(
+                case((Match.status == "FINISHED", 0), else_=1),
+                Match.kickoff.desc(),
+                Match.id.desc(),
+            )
             .limit(50)
             .offset(offset)
         )
@@ -308,5 +312,5 @@ def model_metrics(db):
     return {
         "groups": groups,
         "trend": trend,
-        "note": "Only calls saved before kickoff count toward live accuracy. Historical sample results are shown separately.",
+        "note": "Only calls saved before kickoff count toward live accuracy. When an older fixture has no saved call, its estimate is reconstructed from earlier results and reported separately as a historical backtest.",
     }

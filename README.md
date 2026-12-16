@@ -85,7 +85,7 @@ Features use only real completed matches in the same competition and data source
 
 **Calibrate model** performs walk-forward grid selection of the Elo multiplier using real earlier results. It persists a versioned model setting for **new snapshots only**. Existing forecasts remain unchanged. Its report is a tuning-set score, not independent test accuracy. The predictor is an explainable Poisson/Elo statistical model, not a generative AI service; it needs real historical results and does not guarantee outcomes.
 
-Predictions are immutable snapshots; result reconciliation updates evaluation fields. Brier loss is the sum of squared errors across the three outcome probabilities, ranging from 0 to 2; lower is better. Real-world accuracy remains unknown until enough prospective live predictions finish. Injuries, lineups, player availability, weather and correlated goals are not modeled.
+Predictions are immutable snapshots; result reconciliation updates evaluation fields. Sync also fills missing forecasts for stored upcoming fixtures when provider access is temporarily unavailable. For recent finished fixtures without a saved pre-kickoff snapshot, the app can reconstruct a clearly marked historical backtest from earlier results; it is not represented as a prediction that was actually recorded before kickoff and is kept out of live accuracy. The Past results page shows correct counts and percentages separately for live calls and historical backtests. Brier loss is the sum of squared errors across the three outcome probabilities, ranging from 0 to 2; lower is better. Real-world accuracy comes only from prospective live predictions. Injuries, lineups, player availability, weather and correlated goals are not modeled.
 
 ## Account recovery and support
 
@@ -135,7 +135,7 @@ See [VERIFICATION.md](VERIFICATION.md) for test results and smoke checks, and [F
 
 ## Deployment
 
-**Render:** deploy a Python web service with a persistent disk mounted at `/var/data`. Set `DATABASE_URL=sqlite:////var/data/predictpro.db`, the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, a private bootstrap administrator password, SMTP configuration, `FOOTBALL_API_KEY`, and `FOOTBALL_COMPETITIONS` in the host's environment. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, the app intentionally displays no fixtures. Install with `pip install -r requirements.txt`. On the disk-attached instance, migrate and seed before starting:
+**Render:** deploy a Python web service with a persistent disk mounted at `/var/data`. This SQLite setup requires paid Render compute: Free web services have an ephemeral filesystem and cannot use persistent disks, so their database is lost on spin-down, restart, or redeploy. Set `DATABASE_URL=sqlite:////var/data/predictpro.db`, the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, a private bootstrap administrator password, SMTP configuration, `FOOTBALL_API_KEY`, and `FOOTBALL_COMPETITIONS` in the host's environment. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, existing fixtures can still be scored, but no new fixtures are imported. Install with `pip install -r requirements.txt`. On the disk-attached instance, migrate and seed before starting:
 
 ```bash
 python -m alembic upgrade head

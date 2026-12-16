@@ -141,7 +141,15 @@ def site(db=Depends(get_db, scope="function")):
         saved_status = json.loads(sync_status.value)
         public_status = {
             key: saved_status[key]
-            for key in ("source", "synced", "message", "checked_at")
+            for key in (
+                "source",
+                "synced",
+                "predictions_created",
+                "historical_predictions_created",
+                "results_evaluated",
+                "message",
+                "checked_at",
+            )
             if key in saved_status
         }
     return {

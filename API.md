@@ -31,12 +31,14 @@ Names are 2–80 plain-text characters. Usernames use 3–30 letters or digits a
 | GET | `/predictions/top` | Top 10 upcoming provider-sourced fixtures, ranked by each fixture's strongest estimated result/goals market; without a date, selects the next available matchday. Includes fair decimal odds (`1 / probability`) per market |
 | POST | `/matches/{id}/follow` | Toggle following; new follows close at kickoff |
 | POST | `/favorites/{team_id}` | Toggle favorite |
-| GET | `/history` | Stored predictions; 50 per page, `offset` |
+| GET | `/history` | Saved predictions and evaluated results; 50 per page, `offset`. Recent finished matches appear first. Missing recent finished snapshots may be reconstructed as historical backtests and are marked ineligible for live accuracy. |
 | GET | `/notifications` | Latest 100 account notifications |
 | POST | `/notifications/{id}/read` | Mark an owned notification read |
-| GET | `/metrics` | Source-separated accuracy, Brier loss and prospective trend |
+| GET | `/metrics` | Source-separated correct counts, accuracy, Brier loss and prospective trend. Historical backtests are reported separately from pre-kickoff live calls. |
 
 Match timestamps returned by the API are UTC without an offset suffix; the supplied frontend appends `Z` before converting to local time. Match writes require an explicit timezone, such as `2026-11-01T15:00:00Z`. Form guides are oldest-to-newest. Probability fields are numbers in [0,1], not percentages. Stored forecasts include 1X2, expected goals, modal score probability, goal lines, and both-teams-to-score probabilities. Corner probabilities are not available because the configured provider does not supply historical corner counts. Notifications are generated during result ingestion or administrator result entry.
+
+When fixture sync runs, missing forecasts for stored upcoming fixtures are backfilled even if the provider key is unavailable. Recent finished fixtures without a saved forecast can receive a retrospective estimate from earlier results; these estimates are explicitly marked as backtests and do not count toward prospective live accuracy.
 
 ## ADMIN only
 
