@@ -45,7 +45,7 @@
 
 ## Local browser walkthrough
 
-1. Start the app using README instructions. At http://localhost:8000 sign in as admin/[redacted] and confirm access is blocked until the password changes.
+1. Start the app using README instructions. At http://localhost:8000 sign in with the administrator credentials configured in your private `.env` file and confirm access is blocked until the password changes.
 2. Set a new administrator password. Open Match center. Switch theme, resize to phone/tablet/desktop widths and operate the mobile menu using keyboard and pointer.
 3. After configuring the football-data.org API key and waiting for sync, filter by country, live league, team and UTC date. Open a match and compare the numerical probabilities with its Chart.js bars. Inspect goal lines, form, earlier meetings and the full explanation.
 4. Open **Hottest 10**. Verify only upcoming provider fixtures appear, inspect the strongest market rankings, and confirm the corner-data limitation is visible.

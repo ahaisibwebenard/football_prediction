@@ -1,14 +1,19 @@
 from datetime import timedelta
+import pytest
 from sqlalchemy import select
-from conftest import login, signup
+from conftest import TEST_ADMIN_PASSWORD, login, signup
 from backend.models.entities import User, Audit, Reset, now
 from backend.utils.security import hash_password, verify
 
 
 def test_admin_hash_and_forced_change(client, db):
     u = db.scalar(select(User).where(User.username == "admin"))
-    assert u.password_hash != "[redacted]" and verify("[redacted]", u.password_hash)
-    r = client.post("/api/auth/login", json={"login": "admin", "password": "[redacted]"})
+    assert u.password_hash != TEST_ADMIN_PASSWORD
+    assert verify(TEST_ADMIN_PASSWORD, u.password_hash)
+    r = client.post(
+        "/api/auth/login",
+        json={"login": "admin", "password": TEST_ADMIN_PASSWORD},
+    )
     assert (
         "HttpOnly" in r.headers["set-cookie"]
         and "SameSite=strict" in r.headers["set-cookie"]
@@ -16,6 +21,17 @@ def test_admin_hash_and_forced_change(client, db):
     assert client.get("/api/admin/overview").status_code == 403
     login(client)
     assert client.get("/api/admin/overview").status_code == 200
+
+
+def test_seed_rejects_weak_bootstrap_password(client, db, monkeypatch):
+    admin = db.scalar(select(User).where(User.username == "admin"))
+    db.delete(admin)
+    db.commit()
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "short")
+    from backend.seed.seed import main
+
+    with pytest.raises(RuntimeError, match="at least 10 characters"):
+        main()
 
 
 def test_auth_role_and_csrf(client):
