@@ -52,7 +52,7 @@ def login(client, name="admin", password=TEST_ADMIN_PASSWORD):
     return {"x-csrf-token": csrf}
 
 
-def signup(client, name="[redacted]"):
+def signup(client, name="tester"):
     r = client.post(
         "/api/auth/signup",
         json={
