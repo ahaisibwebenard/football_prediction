@@ -1,9 +1,44 @@
 from datetime import timedelta
+import os
+from pathlib import Path
+import subprocess
+import sys
 import pytest
 from sqlalchemy import select
 from conftest import TEST_ADMIN_PASSWORD, login, signup
 from backend.models.entities import User, Audit, Reset, now
 from backend.utils.security import hash_password, verify
+
+
+def test_production_configuration_does_not_require_smtp():
+    env = os.environ.copy()
+    env.update(
+        APP_ENV="production",
+        APP_URL="https://football-prediction-1-6djs.onrender.com",
+        ALLOWED_HOSTS="localhost,127.0.0.1,testserver",
+        FOOTBALL_SYNC_ENABLED="false",
+        JWT_SECRET="tests-use-an-isolated-signing-key-0123456789abcdef",
+    )
+    env.pop("SMTP_HOST", None)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from fastapi.testclient import TestClient; "
+                "from backend.main import app; "
+                "client = TestClient(app); "
+                "assert client.get('/api/health').status_code == 200; "
+                "assert client.get('/').status_code == 200"
+            ),
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_admin_hash_and_forced_change(client, db):

@@ -9,10 +9,8 @@ URL = os.getenv("APP_URL", "http://localhost:8000").rstrip("/")
 SECRET = os.getenv("JWT_SECRET", "")
 if len(SECRET) < 32:
     raise RuntimeError("Set JWT_SECRET to at least 32 random characters in .env.")
-if ENV == "production" and (
-    not URL.startswith("https://") or not os.getenv("SMTP_HOST")
-):
-    raise RuntimeError("Production requires an HTTPS APP_URL and SMTP_HOST.")
+if ENV == "production" and not URL.startswith("https://"):
+    raise RuntimeError("Production requires an HTTPS APP_URL.")
 DB_URL = os.getenv("DATABASE_URL", "sqlite:///./predictpro.db")
 COOKIE = "__Host-predictpro" if ENV == "production" else "predictpro"
 SECURE = ENV == "production"
