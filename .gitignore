@@ -1,8 +1,7 @@
 .env
 .venv/
+.vercel/
 __pycache__/
 .pytest_cache/
 *.pyc
-*.db
-*.db-*
 backend/outbox/

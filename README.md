@@ -2,7 +2,7 @@
 
 Live football fixtures, explainable match and goal probabilities, a daily Hottest 10 forecast page, and an audited administration panel.
 
-**Stack:** Python 3.12+, FastAPI, SQLAlchemy, SQLite, Alembic, native JavaScript ES modules, responsive CSS, and locally bundled Chart.js 4.4.8. The frontend uses the clean HTML/CSS/JavaScript option in the specification. FastAPI serves both frontend and API from one origin, so no Node installation, frontend build, CORS configuration, or second server is required.
+**Stack:** Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, native JavaScript ES modules, responsive CSS, and locally bundled Chart.js 4.4.8. The frontend uses the clean HTML/CSS/JavaScript option in the specification. FastAPI serves both frontend and API from one origin, so no Node installation, frontend build, CORS configuration, or second server is required.
 
 **Predictions are statistical estimates, not guarantees, and not betting advice.**
 
@@ -39,7 +39,7 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The same URL and initial administrator credentials apply. Stop the server with Ctrl+C. Your SQLite file persists in the project directory. Repeating the migration and seed commands preserves existing accounts and does not reset administrator passwords.
+The same URL and initial administrator credentials apply. Stop the server with Ctrl+C. Create a PostgreSQL database and set `DATABASE_URL` in `.env` before running migrations. Repeating the migration and seed commands preserves existing accounts and does not reset administrator passwords.
 
 ## Included data and first use
 
@@ -65,7 +65,7 @@ The web process refreshes automatically. If you run the optional worker separate
 .\.venv\Scripts\python.exe -m backend.worker --interval 900
 ```
 
-Linux/macOS equivalents use `.venv/bin/python`. Run one web worker with SQLite. Follow a match before kickoff to receive its full-time notification when a later sync records the result. The browser polls notifications every 60 seconds while signed in. Notifications are in-app, not email or push alerts.
+Linux/macOS equivalents use `.venv/bin/python`. Run one web worker with PostgreSQL. Follow a match before kickoff to receive its full-time notification when a later sync records the result. The browser polls notifications every 60 seconds while signed in. Notifications are in-app, not email or push alerts.
 
 ## Model and interpretation
 
@@ -106,9 +106,9 @@ Predictions are immutable snapshots; result reconciliation updates evaluation fi
 
 JWTs are signed, expiring, httpOnly cookies; server-side session records support logout and revocation. Cookies use SameSite Strict and become Secure with the `__Host-` prefix in production. Password changes rotate account versions and invalidate other sessions. Authenticated writes require a session-bound `X-CSRF-Token` and same-origin validation. Public authentication writes require JSON and reject foreign Origin headers; no cross-origin CORS access is enabled.
 
-Login and recovery rate limits use shared SQLite counters, rather than per-process memory. Five failed passwords lock an account for 15 minutes. Password hashing uses bcrypt cost 12. Pydantic validates payloads; SQLAlchemy binds query parameters; output is escaped before HTML insertion. The app applies a CSP, frame denial, content-type protection and production HSTS. Validation responses omit submitted input. SQLite foreign keys and explicit transaction completion prevent broken references and false success responses.
+Login and recovery rate limits use shared PostgreSQL counters, rather than per-process memory. Five failed passwords lock an account for 15 minutes. Password hashing uses bcrypt cost 12. Pydantic validates payloads; SQLAlchemy binds query parameters; output is escaped before HTML insertion. The app applies a CSP, frame denial, content-type protection and production HSTS. Validation responses omit submitted input. PostgreSQL foreign keys and explicit transaction completion prevent broken references and false success responses.
 
-Use a single application instance with a persistent local disk for SQLite. Back up the database using SQLite's backup API or a consistent snapshot; copying an active WAL database by itself can lose data. Protect the disk and backups: administrator-configured provider keys are stored in the settings table and require filesystem encryption/access controls. Keep JWT and SMTP secrets in environment variables. Database migrations must run before application startup.
+Use a managed PostgreSQL database with backups and encryption. Protect the database and backups: administrator-configured provider keys are stored in the settings table and require database/access controls. Keep JWT and SMTP secrets in environment variables. Database migrations must run before application startup.
 
 The code includes security controls and automated checks, but this delivery is not an independent penetration test or a certification of production readiness. Review dependency updates and your hosting configuration before exposing a deployment. Bootstrap the administrator privately and change the initial password before allowing public access.
 
@@ -124,7 +124,7 @@ Linux/macOS:
 .venv/bin/python -m pytest backend/tests -q
 ```
 
-Tests use their own SQLite test database and never the configured production database. They cover password hashing, forced first-login change, logout revocation, roles, CSRF/origin checks, validation, injection-shaped searches, login locks and rate limits, recovery expiry and reuse, recovery session revocation, user management, profile/favorites, audited impersonation/return, last-admin protection, probability normalization, snapshot integrity, chronological feature isolation, duplicate-safe notifications, catalog constraints, maintenance, mocked live ingestion, daily forecast markets, and no-demo fallback.
+Tests require `TEST_DATABASE_URL` to point to an isolated PostgreSQL database and never use the configured production database. They cover password hashing, forced first-login change, logout revocation, roles, CSRF/origin checks, validation, injection-shaped searches, login locks and rate limits, recovery expiry and reuse, recovery session revocation, user management, profile/favorites, audited impersonation/return, last-admin protection, probability normalization, snapshot integrity, chronological feature isolation, duplicate-safe notifications, catalog constraints, maintenance, mocked live ingestion, daily forecast markets, and no-demo fallback.
 
 Optional first-party JavaScript syntax checks require Node 20+ (Node is not needed to run the app):
 
@@ -136,7 +136,7 @@ See [VERIFICATION.md](VERIFICATION.md) for test results and smoke checks, and [F
 
 ## Deployment
 
-**Render:** the committed config follows the selected Free plan and stores SQLite at `./predictpro.db`. This filesystem is ephemeral: data is lost when the service spins down, restarts, or redeploys, so this setup is for preview use, not durable account or prediction history. Free web services cannot attach persistent disks. For durable SQLite, choose paid Render compute, attach a disk at `/var/data`, and set `DATABASE_URL=sqlite:////var/data/predictpro.db`; this adds recurring cost. Set the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, and a private bootstrap administrator password in the host's environment. Configure SMTP if users need email-based password recovery; it is not required for the web service to start. Set `FOOTBALL_API_KEY` and `FOOTBALL_COMPETITIONS` for live fixture imports. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, existing fixtures can still be scored, but no new fixtures are imported. Install with `pip install -r requirements.txt`. Run migrations and seed on the running service before starting:
+**Render:** the committed blueprint creates a managed PostgreSQL database and supplies its connection string through `DATABASE_URL`. Set the exact HTTPS `APP_URL`, an explicit `ALLOWED_HOSTS` list, `APP_ENV=production`, a fresh random `JWT_SECRET`, and a private bootstrap administrator password in the host's environment. Configure SMTP if users need email-based password recovery; it is not required for the web service to start. Set `FOOTBALL_API_KEY` and `FOOTBALL_COMPETITIONS` for live fixture imports. Never put real passwords or API tokens in `render.yaml` or commit them. Without the provider key, existing fixtures can still be scored, but no new fixtures are imported. Install with `pip install -r requirements.txt`. Run migrations and seed on the running service before starting:
 
 ```bash
 python -m alembic upgrade head
@@ -144,11 +144,19 @@ python -m backend.seed.seed
 python -m uvicorn backend.main:app --host 0.0.0.0 --port "$PORT" --workers 1
 ```
 
-Run migrations and seeding at service startup after the configured database path is available. Protect initial access while changing the bootstrap password. The single web process syncs configured competitions every 15 minutes. A separate container cannot assume access to the same SQLite disk. Do not use an ephemeral filesystem for durable data.
+Run migrations and seeding at service startup after the database is available. Protect initial access while changing the bootstrap password. The single web process syncs configured competitions every 15 minutes.
 
-**Railway:** use a Python service with a persistent volume, the same database path and environment settings, and the same migration/start sequence. Keep a single replica for SQLite. Review the provider's current volume/backup and startup documentation.
+**Railway:** use a Python service and managed PostgreSQL, then use the same environment and migration/start sequence. Review the provider's current backup and startup documentation.
 
-**Vercel:** this single-server SQLite version is not suitable for Vercel Functions' ephemeral filesystem. For Vercel, migrate to a managed database, redesign the backend adapter and connection configuration, and verify same-origin cookies/CSRF through an API proxy. For this delivered application, Render or Railway with a persistent volume is the direct route.
+**Vercel:** the committed `vercel.json`, `pyproject.toml`, and `api`-free FastAPI entrypoint support Vercel's Python runtime. The application is intentionally still FastAPI: converting this full authenticated application to Django would be a separate rewrite, not a database-only change. Vercel Functions are stateless, so use Neon/PostgreSQL.
+
+1. Create a Neon database through Vercel's Marketplace integration, or connect an existing Neon project. Keep the database in the same region as the Vercel Functions.
+2. In Vercel Project Settings, set `APP_ENV=production`, `APP_URL=https://your-production-domain`, `ALLOWED_HOSTS=your-production-domain,*.vercel.app`, `JWT_SECRET` to a fresh random value of at least 32 characters, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_EMAIL`, and `CRON_SECRET` to a separate random value. The Neon integration supplies `POSTGRES_URL` and `POSTGRES_URL_NON_POOLING`.
+3. Set `FOOTBALL_SYNC_ENABLED=false` for the Vercel deployment. The committed cron invokes `/api/cron/sync` every 15 minutes with `CRON_SECRET`; Vercel's cron scheduler is available on all plans. A live football API key remains optional.
+4. Deploy. `buildCommand` runs Alembic against `POSTGRES_URL_NON_POOLING` and then the idempotent seed command. The runtime uses the pooled `POSTGRES_URL` with a serverless-safe `NullPool`.
+5. Confirm `/api/health`, sign in with the bootstrap administrator, change the initial password, and verify the cron log. Preview deployments receive their own Neon branch when using the Vercel/Neon integration.
+
+The Vercel setup does not run a persistent in-process sync loop. It uses a protected HTTP cron instead. PostgreSQL is the durable database; Vercel's filesystem remains ephemeral. Keep secrets in Vercel environment variables and never commit them.
 
 Official references:
 
@@ -157,7 +165,6 @@ Official references:
 - https://render.com/docs/deploy-fastapi
 - https://render.com/docs/disks
 - https://docs.railway.com/volumes
-- https://vercel.com/kb/guide/is-sqlite-supported-in-vercel
 
 ## Source navigation
 

@@ -2,7 +2,13 @@ import os
 from pathlib import Path
 
 os.environ["JWT_SECRET"] = "tests-use-an-isolated-signing-key-0123456789abcdef"
-os.environ["DATABASE_URL"] = "sqlite:///./test_predictpro.db"
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+if not TEST_DATABASE_URL:
+    raise RuntimeError("Set TEST_DATABASE_URL to an isolated PostgreSQL test database.")
+if TEST_DATABASE_URL.startswith("sqlite"):
+    raise RuntimeError("SQLite is not supported; TEST_DATABASE_URL must be PostgreSQL.")
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["POSTGRES_SSLMODE"] = os.getenv("POSTGRES_SSLMODE", "disable")
 os.environ["APP_ENV"] = "development"
 os.environ["APP_URL"] = "http://testserver"
 os.environ["FOOTBALL_SYNC_ENABLED"] = "false"

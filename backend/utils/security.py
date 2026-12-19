@@ -50,8 +50,11 @@ def digest(value):
 
 
 def rate(db, key, limit=10, seconds=900):
-    # SQLite serializes writers; the atomic increment is shared by all workers.
-    from sqlalchemy.dialects.sqlite import insert
+    dialect = db.bind.dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+    else:
+        raise RuntimeError(f"Unsupported database dialect: {dialect}")
 
     db.execute(
         insert(RateBucket)

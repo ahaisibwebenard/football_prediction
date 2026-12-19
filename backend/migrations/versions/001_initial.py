@@ -10,7 +10,7 @@ depends_on = None
 
 
 def upgrade():
-    sql = Path(__file__).with_name("001_schema.sql").read_text()
+    sql = Path(__file__).with_name("001_schema_postgres.sql").read_text()
     for statement in sql.split(";"):
         if statement.strip():
             op.execute(statement)

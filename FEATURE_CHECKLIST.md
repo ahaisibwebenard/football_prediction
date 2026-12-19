@@ -4,7 +4,7 @@
 
 | Requirement | Implemented | Verification / acceptance action |
 |---|---|---|
-| FastAPI, SQLAlchemy/SQLite and migrations | Yes | Fresh Alembic upgrade and seed smoke test completed |
+| FastAPI, SQLAlchemy/PostgreSQL and migrations | Yes | Fresh PostgreSQL migration and seed smoke test completed |
 | Organized backend/frontend, env example and README | Yes | Full source manifest and archive validated |
 | Name/email/username signup; login/logout | Yes | Automated auth, role and logout tests |
 | JWT httpOnly cookies and bcrypt hashes | Yes | Automated cookie/hash checks; Secure prefix enforced by production config |

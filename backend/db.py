@@ -1,18 +1,22 @@
-from sqlalchemy import create_engine, event
+import os
+
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
+
 from backend.config import DB_URL
 
 engine = create_engine(
     DB_URL,
-    connect_args={"check_same_thread": False, "timeout": 30},
+    poolclass=NullPool,
+    pool_pre_ping=True,
+    connect_args={
+        "connect_timeout": 5,
+        "sslmode": os.getenv("POSTGRES_SSLMODE", "require"),
+        "options": "-c statement_timeout=30000",
+    },
     hide_parameters=True,
 )
-
-
-@event.listens_for(engine, "connect")
-def sqlite_config(connection, _):
-    connection.execute("PRAGMA foreign_keys=ON")
-    connection.execute("PRAGMA journal_mode=WAL")
 
 
 SessionLocal = sessionmaker(engine, expire_on_commit=False)

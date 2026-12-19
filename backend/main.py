@@ -3,6 +3,7 @@ import contextlib
 import json
 import logging
 import os
+import secrets
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
@@ -49,9 +50,16 @@ async def live_sync_loop():
         await asyncio.sleep(interval)
 
 
+def cron_secret_valid(request):
+    secret = os.getenv("CRON_SECRET", "")
+    authorization = request.headers.get("authorization", "")
+    return bool(secret) and secrets.compare_digest(authorization, f"Bearer {secret}")
+
+
 @asynccontextmanager
 async def lifespan(app):
-    enabled = os.getenv("FOOTBALL_SYNC_ENABLED", "true").lower() in (
+    default_enabled = "false" if os.getenv("VERCEL") else "true"
+    enabled = os.getenv("FOOTBALL_SYNC_ENABLED", default_enabled).lower() in (
         "1",
         "true",
         "yes",
@@ -168,6 +176,14 @@ app.include_router(admin.router)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "PredictPro"}
+
+
+@app.get("/api/cron/sync")
+def cron_sync(request: Request):
+    if not cron_secret_valid(request):
+        raise HTTPException(401, "Unauthorized.")
+    sync_live_data()
+    return {"status": "ok"}
 
 
 @app.get("/")

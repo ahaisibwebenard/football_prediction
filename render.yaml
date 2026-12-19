@@ -17,7 +17,9 @@ services:
       - key: APP_URL
         value: https://football-prediction-1-6djs.onrender.com
       - key: DATABASE_URL
-        value: sqlite:///./predictpro.db
+        fromDatabase:
+          name: predictpro-db
+          property: connectionString
       - key: JWT_SECRET
         generateValue: true
       - key: SEED_ADMIN_USERNAME
@@ -44,3 +46,9 @@ services:
         value: noreply@predictpro.local
       - key: SMTP_STARTTLS
         value: "true"
+
+databases:
+  - name: predictpro-db
+    databaseName: predictpro
+    user: predictpro
+    plan: free
